@@ -20,17 +20,19 @@
 
 ## 타겟 플랫폼 & 예정 기술 스택
 
-- **타겟 기기**: Android 태블릿 우선 (**Galaxy Tab + S Pen** First)
-- **언어 / UI**: Kotlin, Jetpack Compose
-- **잉크 엔진**: [Jetpack Ink API (`androidx.ink`)](https://developer.android.com/develop/ui/compose/touch-input/stylus-input/ink-api) (초저지연 렌더링 & 벡터 `Stroke` 기반 분석)
-- **로컬 저장**: Room, Coroutines / Flow (MVP 오프라인 퍼스트)
+- **타겟 기기**: Android 태블릿 우선 (**Galaxy Tab + S Pen First**, MVP **세로(Portrait) 우선** · 따뜻한 종이 톤 라이트 테마)
+- **언어 / UI**: Kotlin 2.x, Jetpack Compose + Material 3, Hilt, Navigation Compose
+- **잉크 엔진**: [Jetpack Ink API (`androidx.ink` `1.1.0-alpha14`)](https://developer.android.com/develop/ui/compose/touch-input/stylus-input/ink-api) (`SlidingWindowModel` 실시간 획 보정, `BrushBehavior` 커스텀 펜촉, `BUTTON_STYLUS_PRIMARY` 획 단위 지우개, `ink-storage` 바이너리 벡터 직렬화)
+- **폰트 & 가이드**: SIL OFL 4종 내장 + 개인 TTF/OTF 로컬 불러오기(SAF), 온디바이스 실시간 스켈레톤 추출 & 펜 두께 1:1 동기화
+- **로컬 저장**: Room (SQLite, BLOB 벡터 저장), DataStore, Coroutines / StateFlow (MVP 오프라인 퍼스트)
 
 ---
 
 ## 문서 목차
 
 - [초기 기획 방향 및 시장 조사 요약 (`docs/01-product-direction.md`)](docs/01-product-direction.md)
-- [MVP 제품 요구사항 정의서 PRD v0.1 (`docs/02-prd.md`)](docs/02-prd.md)
+- [MVP 제품 요구사항 정의서 PRD v0.2 (`docs/02-prd.md`)](docs/02-prd.md)
+- [MVP 상세 기술 설계서 Tech Spec v1.0 (`docs/03-tech-spec.md`)](docs/03-tech-spec.md)
 
 ---
 
@@ -38,7 +40,7 @@
 
 | 단계 | 목표 | 주요 산출물 |
 | :--- | :--- | :--- |
-| **Phase 0** | 경쟁 앱 벤치마킹 | `달필`, `글씨 교정 AI 채점`, `채움펜`, `바른펜 2.0` 실사용 비교 메모 |
-| **Phase 1** | S펜 캔버스 & 가이드 프로토타입 | `Jetpack Ink API` 저지연 필기, 펜 두께 동기화 가이드, 폰트 전환 |
-| **Phase 2** | 한글 조합 채점 & 약점 분석 | 유니코드 6대 구조 분해, 온디바이스 기하 채점 5대 지표, 약점 대시보드 |
-| **Phase 3** | 커리큘럼 & 리액션 & 도그푸딩 | 5/10/15분 세션 루프, 구체적 칭찬/비교 리포트, 2주 실사용 검증 |
+| **Phase 0** | 경쟁 앱 벤치마킹 (병행 참고) | `달필`, `글씨 교정 AI 채점`, `채움펜`, `바른펜 2.0` 실사용 비교 메모 |
+| **Phase 1** | S펜 캔버스 · 스켈레톤 · 폰트 | 세로 고정 레이아웃, `androidx.ink 1.1.0-alpha14` 필기·획 보정, 실시간 스켈레톤 1:1 동기화, 가로 3칸 배치, OFL 4종 + SAF 폰트, S펜 버튼 지우개 |
+| **Phase 2** | 한글 조합 채점 & 약점 분석 | 유니코드 6대 구조 분해, 획순 비강제 기하 5대 지표·`InkLengthRatio`, ③번 빈 칸 EMA 누적, 최약 지표 하이라이트, 약점 대시보드 |
+| **Phase 3** | 커리큘럼 · 리액션 · 도그푸딩 | 6글자 온보딩 진단(`isBaseline`), 믹스 커리큘럼·이어하기, 내 문장 직접 입력, 무음+햅틱 리포트·Day 1 비교, 2주 실사용 검증 |
