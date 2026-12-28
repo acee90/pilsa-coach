@@ -1,0 +1,95 @@
+package com.pilsacoach.app.core.database
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "pilsa_user_preferences",
+)
+
+@Singleton
+class UserPreferencesRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private object Keys {
+        val BRUSH_SIZE_DP = floatPreferencesKey("brush_size_dp")
+        val STABILIZATION_RATIO = floatPreferencesKey("stabilization_ratio")
+        val GUIDE_MODE = stringPreferencesKey("guide_mode")
+        val GUIDE_OPACITY = floatPreferencesKey("guide_opacity")
+        val GRID_TYPE = stringPreferencesKey("grid_type")
+        val ALLOW_FINGER_TESTING = booleanPreferencesKey("allow_finger_testing")
+    }
+
+    val preferences: Flow<UserPreferences> = context.userPrefsDataStore.data.map { prefs ->
+        val guideMode = prefs[Keys.GUIDE_MODE]
+            ?.let { raw -> runCatching { GuideMode.valueOf(raw) }.getOrNull() }
+            ?: GuideMode.SKELETON
+        val gridType = prefs[Keys.GRID_TYPE]
+            ?.let { raw -> runCatching { GridType.valueOf(raw) }.getOrNull() }
+            ?: GridType.QUAD
+        UserPreferences(
+            brushSizeDp = (prefs[Keys.BRUSH_SIZE_DP] ?: UserPreferences.DEFAULT_BRUSH_SIZE_DP)
+                .coerceIn(UserPreferences.MIN_BRUSH_SIZE_DP, UserPreferences.MAX_BRUSH_SIZE_DP),
+            stabilizationRatio = (prefs[Keys.STABILIZATION_RATIO] ?: UserPreferences.DEFAULT_STABILIZATION_RATIO)
+                .coerceIn(0f, 1f),
+            guideMode = guideMode,
+            guideOpacity = (prefs[Keys.GUIDE_OPACITY] ?: UserPreferences.DEFAULT_GUIDE_OPACITY)
+                .coerceIn(UserPreferences.MIN_GUIDE_OPACITY, UserPreferences.MAX_GUIDE_OPACITY),
+            gridType = gridType,
+            allowFingerTesting = prefs[Keys.ALLOW_FINGER_TESTING] ?: false,
+        )
+    }
+
+    suspend fun setBrushSizeDp(value: Float) {
+        context.userPrefsDataStore.edit {
+            it[Keys.BRUSH_SIZE_DP] = value.coerceIn(
+                UserPreferences.MIN_BRUSH_SIZE_DP,
+                UserPreferences.MAX_BRUSH_SIZE_DP,
+            )
+        }
+    }
+
+    suspend fun setStabilizationRatio(value: Float) {
+        context.userPrefsDataStore.edit {
+            it[Keys.STABILIZATION_RATIO] = value.coerceIn(0f, 1f)
+        }
+    }
+
+    suspend fun setGuideMode(mode: GuideMode) {
+        context.userPrefsDataStore.edit {
+            it[Keys.GUIDE_MODE] = mode.name
+        }
+    }
+
+    suspend fun setGuideOpacity(opacity: Float) {
+        context.userPrefsDataStore.edit {
+            it[Keys.GUIDE_OPACITY] = opacity.coerceIn(
+                UserPreferences.MIN_GUIDE_OPACITY,
+                UserPreferences.MAX_GUIDE_OPACITY,
+            )
+        }
+    }
+
+    suspend fun setGridType(gridType: GridType) {
+        context.userPrefsDataStore.edit {
+            it[Keys.GRID_TYPE] = gridType.name
+        }
+    }
+
+    suspend fun setAllowFingerTesting(allow: Boolean) {
+        context.userPrefsDataStore.edit {
+            it[Keys.ALLOW_FINGER_TESTING] = allow
+        }
+    }
+}
