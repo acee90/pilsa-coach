@@ -47,17 +47,22 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 import com.pilsacoach.app.core.database.GridType
 import com.pilsacoach.app.core.database.GuideMode
+import com.pilsacoach.app.core.scoring.WeakOverlay
 import com.pilsacoach.app.core.skeleton.GlyphGuideData
 import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
 import com.pilsacoach.app.ui.theme.GuideMuted
 import com.pilsacoach.app.ui.theme.InkNavy
+import com.pilsacoach.app.ui.theme.ScoreWarn
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * 4계층 S펜 필기 캔버스:
+ * 5계층 S펜 필기 캔버스:
  * - Layer 0: 따뜻한 종이 배경 + 4/9분할 격자(또는 문장 줄노트) + 펜 두께 1:1 동기화 스켈레톤/원본 가이드 + ②번 칸 페이드
  * - Layer 1: Dry Ink (CanvasStrokeRenderer + nativeCanvas.withSave + pendingStrokes 동기 버퍼)
+ * - Layer 1.5: 최약 지표 시각적 하이라이트 오버레이 (WeakOverlay)
  * - Layer 2: 수동 지우개 핸들러 OR Wet Ink (InProgressStrokes)
  * - Layer 3: pointerInputWithSiblingFallthrough (팜 리젝션 + S펜 BUTTON_STYLUS_PRIMARY 홀드 획 단위 지우개 + 페이드 트리거)
  */
@@ -84,6 +89,7 @@ fun PracticeDrawingSurface(
     onEraseAt: (Float, Float) -> Boolean,
     onEraseEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    weakOverlays: Map<Int, WeakOverlay> = emptyMap(),
 ) {
     val haptic = LocalHapticFeedback.current
     val textureStore = remember { TextureBitmapStore { null } }
@@ -326,6 +332,114 @@ fun PracticeDrawingSurface(
                         stroke = stroke,
                         strokeToScreenTransform = identityMatrix,
                     )
+                }
+            }
+        }
+
+        // Layer 1.5: 최약 지표 시각적 하이라이트 오버레이 (ScoreWarn 앰버 톤)
+        if (weakOverlays.isNotEmpty()) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                weakOverlays.forEach { (slotIndex, overlay) ->
+                    val slot = slots.firstOrNull { it.index == slotIndex } ?: return@forEach
+                    val r = slot.rect
+                    when (overlay) {
+                        is WeakOverlay.ZoneHighlightRect -> {
+                            val zr = overlay.rect
+                            val left = r.left + zr.left * r.width
+                            val top = r.top + zr.top * r.height
+                            val w = zr.width * r.width
+                            val h = zr.height * r.height
+                            drawRect(
+                                color = ScoreWarn.copy(alpha = 0.18f),
+                                topLeft = Offset(left, top),
+                                size = Size(w, h),
+                            )
+                            drawRect(
+                                color = ScoreWarn.copy(alpha = 0.72f),
+                                topLeft = Offset(left, top),
+                                size = Size(w, h),
+                                style = ComposeStroke(width = 3f, pathEffect = dash),
+                            )
+                        }
+                        is WeakOverlay.CentroidArrow -> {
+                            val from = Offset(
+                                r.left + overlay.from.x * r.width,
+                                r.top + overlay.from.y * r.height,
+                            )
+                            val to = Offset(
+                                r.left + overlay.to.x * r.width,
+                                r.top + overlay.to.y * r.height,
+                            )
+                            drawCircle(color = ScoreWarn, radius = 6f, center = from)
+                            drawCircle(
+                                color = InkNavy,
+                                radius = 7f,
+                                center = to,
+                                style = ComposeStroke(width = 2.5f),
+                            )
+                            drawLine(
+                                color = ScoreWarn,
+                                start = from,
+                                end = to,
+                                strokeWidth = 3.5f,
+                                pathEffect = dash,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                        is WeakOverlay.BoundsComparison -> {
+                            val ref = overlay.refRect
+                            val usr = overlay.userRect
+                            drawRect(
+                                color = InkNavy.copy(alpha = 0.65f),
+                                topLeft = Offset(r.left + ref.left * r.width, r.top + ref.top * r.height),
+                                size = Size(ref.width * r.width, ref.height * r.height),
+                                style = ComposeStroke(width = 2.5f, pathEffect = dash),
+                            )
+                            drawRect(
+                                color = ScoreWarn.copy(alpha = 0.85f),
+                                topLeft = Offset(r.left + usr.left * r.width, r.top + usr.top * r.height),
+                                size = Size(usr.width * r.width, usr.height * r.height),
+                                style = ComposeStroke(width = 3f),
+                            )
+                        }
+                        is WeakOverlay.ShapeMismatchPoints -> {
+                            overlay.points.forEach { pt ->
+                                drawCircle(
+                                    color = ScoreWarn.copy(alpha = 0.62f),
+                                    radius = 5.5f,
+                                    center = Offset(
+                                        r.left + pt.x * r.width,
+                                        r.top + pt.y * r.height,
+                                    ),
+                                )
+                            }
+                        }
+                        is WeakOverlay.TiltAxisLine -> {
+                            val center = Offset(
+                                r.left + overlay.center.x * r.width,
+                                r.top + overlay.center.y * r.height,
+                            )
+                            val halfLen = min(r.width, r.height) * 0.38f
+                            val rad = Math.toRadians(overlay.angleDegrees.toDouble())
+                            val dx = (cos(rad) * halfLen).toFloat()
+                            val dy = (sin(rad) * halfLen).toFloat()
+                            drawLine(
+                                color = InkNavy.copy(alpha = 0.45f),
+                                start = Offset(center.x - halfLen, center.y),
+                                end = Offset(center.x + halfLen, center.y),
+                                strokeWidth = 2f,
+                                pathEffect = dash,
+                            )
+                            drawLine(
+                                color = ScoreWarn.copy(alpha = 0.85f),
+                                start = Offset(center.x - dx, center.y - dy),
+                                end = Offset(center.x + dx, center.y + dy),
+                                strokeWidth = 3.5f,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
                 }
             }
         }
