@@ -29,9 +29,15 @@ class HttpDebugTelemetryReporter @Inject constructor() : DebugTelemetryReporter 
     ) {
         val endpoint = BuildConfig.DEBUG_TELEMETRY_URL
         if (endpoint.isBlank() || records.isEmpty()) return
+        if (records.size > MAX_ATTEMPTS_PER_BATCH) {
+            records.chunked(MAX_ATTEMPTS_PER_BATCH).forEach { chunk ->
+                reportCardAttempts(sessionId, sessionType, fontId, cardIndex, chunk)
+            }
+            return
+        }
 
         val attempts = runCatching {
-            records.take(MAX_ATTEMPTS_PER_BATCH).map { rec ->
+            records.map { rec ->
                 val polylines = StrokePointExtractor.extractNormalizedPolylines(rec.strokes, rec.slot.rect)
                 TelemetryPayloadMapper.buildAttemptPayload(
                     sessionId = sessionId,

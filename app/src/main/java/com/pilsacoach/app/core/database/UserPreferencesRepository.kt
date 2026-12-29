@@ -32,6 +32,8 @@ class UserPreferencesRepository @Inject constructor(
         val ALLOW_FINGER_TESTING = booleanPreferencesKey("allow_finger_testing")
         val DAILY_TARGET_MINUTES = intPreferencesKey("daily_target_minutes")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val PRACTICE_STYLE = stringPreferencesKey("practice_style")
+        val PRACTICE_CELL_SIZE = stringPreferencesKey("practice_cell_size")
     }
 
     val preferences: Flow<UserPreferences> = context.userPrefsDataStore.data.map { prefs ->
@@ -55,6 +57,12 @@ class UserPreferencesRepository @Inject constructor(
             allowFingerTesting = prefs[Keys.ALLOW_FINGER_TESTING] ?: false,
             dailyTargetMinutes = dailyMinutes,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            practiceStyle = prefs[Keys.PRACTICE_STYLE]
+                ?.let { raw -> runCatching { PracticeStyle.valueOf(raw) }.getOrNull() }
+                ?: PracticeStyle.WORKBOOK,
+            practiceCellSize = prefs[Keys.PRACTICE_CELL_SIZE]
+                ?.let { raw -> runCatching { PracticeCellSize.valueOf(raw) }.getOrNull() }
+                ?: PracticeCellSize.MEDIUM,
         )
     }
 
@@ -92,6 +100,14 @@ class UserPreferencesRepository @Inject constructor(
         context.userPrefsDataStore.edit {
             it[Keys.GRID_TYPE] = gridType.name
         }
+    }
+
+    suspend fun setPracticeStyle(style: PracticeStyle) {
+        context.userPrefsDataStore.edit { it[Keys.PRACTICE_STYLE] = style.name }
+    }
+
+    suspend fun setPracticeCellSize(size: PracticeCellSize) {
+        context.userPrefsDataStore.edit { it[Keys.PRACTICE_CELL_SIZE] = size.name }
     }
 
     suspend fun setAllowFingerTesting(allow: Boolean) {

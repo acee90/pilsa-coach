@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pilsacoach.app.core.database.UserPreferences
+import com.pilsacoach.app.ui.practice.CellSizePicker
+import com.pilsacoach.app.ui.practice.PracticeStylePicker
 import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
 import com.pilsacoach.app.ui.theme.GuideMuted
@@ -105,6 +107,29 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = InkNavy,
                 )
+            }
+
+            // 연습 화면 스타일과 글씨 크기
+            Surface(
+                color = SurfaceWarm,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, BorderPaper),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("연습 화면", style = MaterialTheme.typography.titleMedium)
+                    PracticeStylePicker(uiState.practiceStyle, viewModel::setPracticeStyle)
+                    Text("칸 크기", style = MaterialTheme.typography.labelMedium)
+                    CellSizePicker(
+                        selected = uiState.practiceCellSize,
+                        onSelect = viewModel::setPracticeCellSize,
+                        showMillimeters = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             // 개인 폰트 불러오기 (Android SAF)

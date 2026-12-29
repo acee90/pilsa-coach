@@ -88,9 +88,10 @@ interface CharacterAttemptDao {
 
     @Query(
         """
-        SELECT score_total FROM character_attempts
+        SELECT AVG(score_total) FROM character_attempts
         WHERE cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
-        ORDER BY created_at DESC
+        GROUP BY session_id, card_index, target_char
+        ORDER BY MAX(created_at) DESC
         LIMIT :limit
         """,
     )
@@ -98,9 +99,10 @@ interface CharacterAttemptDao {
 
     @Query(
         """
-        SELECT score_total FROM character_attempts
+        SELECT AVG(score_total) FROM character_attempts
         WHERE cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
-        ORDER BY created_at DESC
+        GROUP BY session_id, card_index, target_char
+        ORDER BY MAX(created_at) DESC
         LIMIT :limit
         """,
     )

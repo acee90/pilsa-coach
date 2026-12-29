@@ -15,6 +15,12 @@ data class CellSlot(
     val targetChar: Char,
     val cellStage: CellStage,
     val rect: CellRect,
+    /** 여러 카드를 한 장에 배치할 때 이 칸이 속한 세션 카드 위치. */
+    val cardIndex: Int = 0,
+    /** 가이드 글자 불투명도 배율. 0이면 가이드를 그리지 않는다. */
+    val guideAlpha: Float = if (cellStage == CellStage.BLANK) 0f else 1f,
+    /** true면 칸 테두리 대신 줄노트 선([RuledRow]) 위에 놓인다. */
+    val isRuled: Boolean = false,
 ) {
     val isWritable: Boolean get() = !targetChar.isWhitespace()
 }
