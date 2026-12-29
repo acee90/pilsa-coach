@@ -20,12 +20,11 @@ enum class PracticeStyle(val displayName: String, val description: String) {
 
 /**
  * 연습 칸 크기. 화면 해상도와 무관하게 실제 mm로 맞춘다.
- * [brushScale]은 작은 칸에서 획이 뭉치지 않도록 저장된 펜 굵기에 곱하는 배율이다.
  */
-enum class PracticeCellSize(val displayName: String, val cellMm: Float, val brushScale: Float) {
-    SMALL("작게", 10f, 0.34f),
-    MEDIUM("보통", 13f, 0.40f),
-    LARGE("크게", 16f, 0.50f),
+enum class PracticeCellSize(val displayName: String, val cellMm: Float) {
+    SMALL("작게", 10f),
+    MEDIUM("보통", 13f),
+    LARGE("크게", 16f),
 }
 
 data class UserPreferences(
@@ -39,11 +38,13 @@ data class UserPreferences(
     val onboardingCompleted: Boolean = false,
     val practiceStyle: PracticeStyle = PracticeStyle.WORKBOOK,
     val practiceCellSize: PracticeCellSize = PracticeCellSize.MEDIUM,
+    /** 연습 세션의 펜 굵기. 시중 펜과 같은 mm 단위이며 칸 크기와 무관하게 유지된다. */
+    val penWidthMm: Float = DEFAULT_PEN_WIDTH_MM,
 ) {
-    /** 연습 세션의 작은 칸에 실제로 쓰이는 펜 굵기. */
-    val practiceBrushSizeDp: Float get() = brushSizeDp * practiceCellSize.brushScale
-
     companion object {
+        /** 볼펜·젤펜에서 흔한 심 굵기. */
+        val PEN_WIDTHS_MM = listOf(0.3f, 0.38f, 0.5f, 0.7f, 1.0f)
+        const val DEFAULT_PEN_WIDTH_MM = 0.5f
         const val MIN_BRUSH_SIZE_DP = 2f
         const val MAX_BRUSH_SIZE_DP = 14f
         const val DEFAULT_BRUSH_SIZE_DP = 6f

@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -470,7 +471,7 @@ fun PracticePrototypeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "펜 굵기 (가이드 1:1) · ${String.format("%.1f", uiState.preferences.brushSizeDp)}dp",
+                                text = "펜 굵기 (가이드 1:1) · ${String.format("%.1f", uiState.preferences.brushSizeDp * density.density / pxPerMm(LocalContext.current.resources.displayMetrics))}mm",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = InkPrimary,
                             )

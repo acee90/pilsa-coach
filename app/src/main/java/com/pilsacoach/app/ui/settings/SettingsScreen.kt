@@ -49,6 +49,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.ui.practice.CellSizePicker
+import com.pilsacoach.app.ui.practice.PenWidthPicker
 import com.pilsacoach.app.ui.practice.PracticeStylePicker
 import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
@@ -129,6 +130,8 @@ fun SettingsScreen(
                         showMillimeters = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Text("펜 굵기 (mm)", style = MaterialTheme.typography.labelMedium)
+                    PenWidthPicker(uiState.penWidthMm, viewModel::setPenWidthMm, Modifier.fillMaxWidth())
                 }
             }
 

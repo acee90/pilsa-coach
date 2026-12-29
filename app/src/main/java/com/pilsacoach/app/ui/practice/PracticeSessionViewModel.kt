@@ -98,7 +98,6 @@ data class PracticeSessionUiState(
     val isManualEraserMode: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val isGrading: Boolean = false,
     val feedback: Map<Int, CardFeedback> = emptyMap(),
     val focused: FocusedAttempt? = null,
     val noticeMessage: String? = null,
@@ -189,10 +188,12 @@ class PracticeSessionViewModel @Inject constructor(
     private var canvasSize: IntSize = IntSize.Zero
     private var density: Float = 2f
     private var pxPerMm: Float = density * 160f / 25.4f
-    private var currentBrushSizePx: Float = UserPreferences.DEFAULT_BRUSH_SIZE_DP * density
+    private var currentBrushSizePx: Float = UserPreferences.DEFAULT_PEN_WIDTH_MM * pxPerMm
     private var liveScoreJob: Job? = null
     private var guideJob: Job? = null
     private var strokeVersion = 0L
+    private var activeSlotIndex: Int? = null
+    private var hasWrittenWithPen = false
     /** 칸별 최근 채점 결과. 획이 그대로면 다시 채점하지 않는다. */
     private var slotCache: Map<Int, CachedGrade> = emptyMap()
     /** 이미 저장한 칸의 획. 같은 필기가 두 번 저장되지 않게 한다. */
@@ -292,8 +293,8 @@ class PracticeSessionViewModel @Inject constructor(
         }
     }
 
-    fun setBrushSizeDp(value: Float) {
-        viewModelScope.launch { preferencesRepository.setBrushSizeDp(value) }
+    fun setPenWidthMm(value: Float) {
+        viewModelScope.launch { preferencesRepository.setPenWidthMm(value) }
     }
 
     fun setStabilizationRatio(value: Float) {
@@ -326,6 +327,10 @@ class PracticeSessionViewModel @Inject constructor(
 
     fun onCellStrokeStarted(slotIndex: Int) {
         liveScoreJob?.cancel()
+        // 다음 칸으로 넘어가면 앞 글자가 끝난 것이므로 바로 채점한다. 같은 칸에서는 쓰는 중으로 보고 기다린다.
+        val previousSlot = activeSlotIndex
+        activeSlotIndex = slotIndex
+        if (previousSlot != null && previousSlot != slotIndex) scheduleLiveScoring(0L)
         val slot = _uiState.value.slots.firstOrNull { it.index == slotIndex } ?: return
         if (slot.cellStage == CellStage.FADE && slotIndex !in _uiState.value.fadedSlotIndices) {
             _uiState.update { it.copy(fadedSlotIndices = it.fadedSlotIndices + slotIndex) }
@@ -334,6 +339,7 @@ class PracticeSessionViewModel @Inject constructor(
 
     fun onStrokesFinished(finished: List<Stroke>) {
         if (finished.isEmpty()) return
+        hasWrittenWithPen = true
         val current = history.getOrElse(historyIndex) { emptyList() }
         clearNoticeOnly()
         onStrokesMutated(current + finished, commitToHistory = true, debounceMs = LIVE_PREVIEW_DEBOUNCE_MS)
@@ -404,7 +410,6 @@ class PracticeSessionViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 fadedSlotIndices = emptySet(),
-                isGrading = false,
                 feedback = emptyMap(),
                 focused = null,
                 noticeMessage = null,
@@ -455,6 +460,8 @@ class PracticeSessionViewModel @Inject constructor(
     }
 
     fun onFingerTouchRejected() {
+        // 펜으로 쓰는 사람의 손바닥이 닿은 것이므로 안내를 띄우지 않는다.
+        if (hasWrittenWithPen) return
         _uiState.update {
             it.copy(
                 noticeMessage = "S펜으로 필기해 주세요 · 손가락 테스트는 설정에서 켤 수 있어요",
@@ -545,10 +552,10 @@ class PracticeSessionViewModel @Inject constructor(
         strokeVersion++
         slotCache = emptyMap()
         persistedSlotStrokes.clear()
+        activeSlotIndex = null
         _uiState.update {
             it.copy(
                 fadedSlotIndices = emptySet(),
-                isGrading = false,
                 feedback = emptyMap(),
                 focused = null,
             )
@@ -609,7 +616,6 @@ class PracticeSessionViewModel @Inject constructor(
         if (newStrokes.isEmpty()) {
             _uiState.update {
                 it.copy(
-                    isGrading = false,
                     feedback = emptyMap(),
                     focused = null,
                     noticeMessage = null,
@@ -628,7 +634,6 @@ class PracticeSessionViewModel @Inject constructor(
             val state = _uiState.value
             if (state.isLoadingSession || state.slots.isEmpty() || state.strokes.isEmpty()) return@launch
             val font = state.selectedFont ?: return@launch
-            _uiState.update { it.copy(isGrading = true) }
             val bySlot = groupStrokesBySlot(state.strokes, state.slots)
             val graded = gradeSlots(state, font, bySlot, slotCache, currentBrushSizePx)
             if (targetVersion != strokeVersion) return@launch
@@ -638,7 +643,6 @@ class PracticeSessionViewModel @Inject constructor(
             val focused = lastSlot?.let { slotCache[it] }
             _uiState.update {
                 it.copy(
-                    isGrading = false,
                     feedback = graded.map { g -> g.record }
                         .groupBy { r -> r.slot.cardIndex }
                         .mapValues { (card, records) -> buildFeedback(records, state.cards.getOrNull(card)) },
@@ -844,7 +848,7 @@ class PracticeSessionViewModel @Inject constructor(
     }
 
     private fun rebuildBrush(prefs: UserPreferences) {
-        currentBrushSizePx = prefs.practiceBrushSizeDp * density
+        currentBrushSizePx = prefs.penWidthMm * pxPerMm
         _currentBrush.value = PilsaBrushFactory.createBrush(
             brushSizePx = currentBrushSizePx,
             stabilizationRatio = prefs.stabilizationRatio,
@@ -860,7 +864,7 @@ class PracticeSessionViewModel @Inject constructor(
 
     companion object {
         private const val PREFETCH_CARDS = 4
-        private const val LIVE_PREVIEW_DEBOUNCE_MS = 350L
+        private const val LIVE_PREVIEW_DEBOUNCE_MS = 900L
         private const val QUICK_PREVIEW_DEBOUNCE_MS = 180L
     }
 }

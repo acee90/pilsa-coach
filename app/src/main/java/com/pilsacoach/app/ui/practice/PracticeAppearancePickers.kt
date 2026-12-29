@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pilsacoach.app.core.database.PracticeCellSize
 import com.pilsacoach.app.core.database.PracticeStyle
+import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.GuideMuted
 import com.pilsacoach.app.ui.theme.InkNavy
@@ -158,13 +159,42 @@ fun CellSizePicker(
     onSelect: (PracticeCellSize) -> Unit,
     modifier: Modifier = Modifier,
     showMillimeters: Boolean = false,
+) = SegmentedPicker(
+    options = PracticeCellSize.entries,
+    selected = selected,
+    onSelect = onSelect,
+    label = { if (showMillimeters) "${it.displayName} ${it.cellMm.roundToInt()}mm" else it.displayName },
+    modifier = modifier,
+)
+
+/** 시중 펜의 심 굵기로 고른다. */
+@Composable
+fun PenWidthPicker(
+    selectedMm: Float,
+    onSelect: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) = SegmentedPicker(
+    options = UserPreferences.PEN_WIDTHS_MM,
+    selected = selectedMm,
+    onSelect = onSelect,
+    label = { "$it" },
+    modifier = modifier,
+)
+
+@Composable
+private fun <T> SegmentedPicker(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier,
 ) {
     SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        PracticeCellSize.entries.forEachIndexed { i, size ->
+        options.forEachIndexed { i, option ->
             SegmentedButton(
-                selected = size == selected,
-                onClick = { onSelect(size) },
-                shape = SegmentedButtonDefaults.itemShape(i, PracticeCellSize.entries.size),
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 icon = {},
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = InkNavy,
@@ -175,10 +205,7 @@ fun CellSizePicker(
                 ),
                 modifier = Modifier.heightIn(min = 52.dp),
             ) {
-                Text(
-                    text = if (showMillimeters) "${size.displayName} ${size.cellMm.roundToInt()}mm" else size.displayName,
-                    maxLines = 1,
-                )
+                Text(text = label(option), maxLines = 1)
             }
         }
     }

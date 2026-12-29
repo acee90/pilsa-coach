@@ -80,7 +80,7 @@ fun PracticeSessionScreen(
             onGuideMode = viewModel::setGuideMode,
             onGuideOpacity = viewModel::setGuideOpacity,
             onGridType = viewModel::setGridType,
-            onBrushSize = viewModel::setBrushSizeDp,
+            onPenWidth = viewModel::setPenWidthMm,
             onStabilization = viewModel::setStabilizationRatio,
         )
     }
@@ -114,15 +114,13 @@ fun PracticeSessionScreen(
                 )
             }
             else -> PracticeSessionLayout(uiState, actions) { canvasModifier ->
-                val focused = uiState.focused
-                val overlay = focused?.result?.weakOverlay
                 PracticeDrawingSurface(
                     slots = uiState.slots,
                     glyphGuides = uiState.glyphGuides,
                     fallbackTypefaces = uiState.fallbackTypefaces,
                     strokes = uiState.strokes,
                     currentBrush = currentBrush,
-                    brushSizePx = with(density) { uiState.preferences.practiceBrushSizeDp.dp.toPx() },
+                    brushSizePx = uiState.preferences.penWidthMm * pxPerMm(metrics),
                     guideMode = uiState.preferences.guideMode,
                     guideOpacity = uiState.preferences.guideOpacity,
                     gridType = uiState.preferences.gridType,
@@ -137,13 +135,10 @@ fun PracticeSessionScreen(
                     onEraseStart = viewModel::startErase,
                     onEraseAt = viewModel::eraseAt,
                     onEraseEnd = viewModel::endErase,
-                    // 작은 칸에서는 방금 쓴 글자에만 표시해 다음 칸을 가리지 않는다.
-                    weakOverlays = if (overlay != null) mapOf(focused.slotIndex to overlay) else emptyMap(),
                     warmupPattern = uiState.currentWarmupPattern,
                     onFingerRejected = viewModel::onFingerTouchRejected,
                     ruledRows = uiState.page?.ruledRows.orEmpty(),
                     marginLineX = uiState.page?.marginLineX,
-                    showOverlayLabels = false,
                     modifier = canvasModifier,
                 )
             }
@@ -151,8 +146,8 @@ fun PracticeSessionScreen(
     }
 }
 
-/** 실제 칸 크기(mm)를 맞추기 위한 환산값. 기기가 보고한 물리 dpi가 비정상적이면 표준 밀도를 쓴다. */
-private fun pxPerMm(metrics: DisplayMetrics): Float {
+/** 실제 칸 크기와 펜 굵기(mm)를 맞추기 위한 환산값. 기기가 보고한 물리 dpi가 비정상적이면 표준 밀도를 쓴다. */
+internal fun pxPerMm(metrics: DisplayMetrics): Float {
     val nominal = metrics.density * DisplayMetrics.DENSITY_DEFAULT
     val physical = metrics.xdpi
     val dpi = if (physical in nominal * 0.75f..nominal * 1.33f) physical else nominal

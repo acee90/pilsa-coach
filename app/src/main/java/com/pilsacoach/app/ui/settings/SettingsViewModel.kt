@@ -27,6 +27,7 @@ data class SettingsUiState(
     val allowFingerTesting: Boolean = false,
     val practiceStyle: PracticeStyle = PracticeStyle.WORKBOOK,
     val practiceCellSize: PracticeCellSize = PracticeCellSize.MEDIUM,
+    val penWidthMm: Float = com.pilsacoach.app.core.database.UserPreferences.DEFAULT_PEN_WIDTH_MM,
     val statusMessage: String? = null,
     val isImporting: Boolean = false,
     val licenseText: String = "",
@@ -57,6 +58,7 @@ class SettingsViewModel @Inject constructor(
                         allowFingerTesting = prefs.allowFingerTesting,
                         practiceStyle = prefs.practiceStyle,
                         practiceCellSize = prefs.practiceCellSize,
+                        penWidthMm = prefs.penWidthMm,
                     )
                 }
             }
@@ -102,6 +104,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setPracticeCellSize(size: PracticeCellSize) {
         viewModelScope.launch { preferencesRepository.setPracticeCellSize(size) }
+    }
+
+    fun setPenWidthMm(value: Float) {
+        viewModelScope.launch { preferencesRepository.setPenWidthMm(value) }
     }
 
     fun setAllowFingerTesting(allow: Boolean) {

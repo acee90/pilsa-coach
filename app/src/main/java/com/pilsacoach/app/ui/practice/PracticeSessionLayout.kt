@@ -86,6 +86,7 @@ import com.pilsacoach.app.core.ink.drawWeakOverlay
 import com.pilsacoach.app.core.scoring.CharacterScoreResult
 import com.pilsacoach.app.core.scoring.ScoringEngine
 import com.pilsacoach.app.core.scoring.ScoringMetric
+import com.pilsacoach.app.core.scoring.WeakOverlay
 import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
@@ -112,7 +113,7 @@ class PracticeActions(
     val onGuideMode: (GuideMode) -> Unit,
     val onGuideOpacity: (Float) -> Unit,
     val onGridType: (GridType) -> Unit,
-    val onBrushSize: (Float) -> Unit,
+    val onPenWidth: (Float) -> Unit,
     val onStabilization: (Float) -> Unit,
 )
 
@@ -211,13 +212,13 @@ private fun NextButton(state: PracticeSessionUiState, actions: PracticeActions, 
 }
 
 @Composable
-private fun HeadlineBlock(state: PracticeSessionUiState, modifier: Modifier = Modifier, maxTitleLines: Int = 1) {
+private fun HeadlineBlock(state: PracticeSessionUiState, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
             text = state.headline,
             style = MaterialTheme.typography.titleMedium,
             color = InkNavy,
-            maxLines = maxTitleLines,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         StatusLine(state)
@@ -480,8 +481,8 @@ private fun RailHeader(state: PracticeSessionUiState, actions: PracticeActions, 
     ) {
         if (!isWarmup && !compact) ComparisonTile(state, Modifier.fillMaxHeight())
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HeadlineBlock(state, maxTitleLines = 2)
-            if (!isWarmup) FeedbackText(state, maxTipLines = 2)
+            HeadlineBlock(state)
+            if (!isWarmup) FeedbackText(state, showLegend = !compact)
         }
         if (!isWarmup && !compact) {
             CellSizePicker(state.preferences.practiceCellSize, actions.onCellSize, Modifier.width(204.dp))
@@ -542,7 +543,7 @@ private fun ComparisonTile(state: PracticeSessionUiState, modifier: Modifier, sh
 }
 
 @Composable
-private fun FeedbackText(state: PracticeSessionUiState, maxTipLines: Int) {
+private fun FeedbackText(state: PracticeSessionUiState, showLegend: Boolean) {
     val result = state.focused?.result
     if (result == null) {
         Text(
@@ -562,11 +563,30 @@ private fun FeedbackText(state: PracticeSessionUiState, maxTipLines: Int) {
             text = result.tipMessage,
             style = MaterialTheme.typography.bodyMedium,
             color = InkPrimary,
-            maxLines = maxTipLines,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    result.weakOverlay?.takeIf { showLegend }?.let { overlay ->
+        Text(
+            text = overlay.legend,
+            style = MaterialTheme.typography.labelSmall,
+            color = ScoreWarnText,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+/** 확대 그림에 겹친 주황색 표시의 뜻. */
+private val WeakOverlay.legend: String
+    get() = when (this) {
+        is WeakOverlay.ZoneHighlightRect -> "주황색 상자 · 크기나 비중을 고칠 부분"
+        is WeakOverlay.CentroidArrow -> "주황색 화살표 · 글자를 옮길 방향"
+        is WeakOverlay.BoundsComparison -> "주황색 네모 · 내 글자 크기, 남색 점선 · 목표 크기"
+        is WeakOverlay.ShapeMismatchPoints -> "주황색 점 · 본보기와 모양이 다른 부분"
+        is WeakOverlay.TiltAxisLine -> "주황색 선 · 내 글자의 기울기"
+    }
 
 @Composable
 private fun ReviewPanel(state: PracticeSessionUiState, compact: Boolean) {
@@ -581,7 +601,7 @@ private fun ReviewPanel(state: PracticeSessionUiState, compact: Boolean) {
         if (!compact) ComparisonTile(state, Modifier.fillMaxHeight(), showInk = false)
         ComparisonTile(state, Modifier.fillMaxHeight())
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FeedbackText(state, maxTipLines = 3)
+            FeedbackText(state, showLegend = true)
             state.focused?.result?.let { result ->
                 MetricBar(ScoringMetric.ALIGNMENT, result.scoreAlignment, result)
                 if (!compact) {
@@ -748,6 +768,8 @@ internal fun PracticeSettingsContent(state: PracticeSessionUiState, actions: Pra
         PracticeStylePicker(prefs.practiceStyle, actions.onStyle)
         MenuTitle("칸 크기")
         CellSizePicker(prefs.practiceCellSize, actions.onCellSize, Modifier.fillMaxWidth(), showMillimeters = true)
+        MenuTitle("펜 굵기 (mm)")
+        PenWidthPicker(prefs.penWidthMm, actions.onPenWidth, Modifier.fillMaxWidth())
         HorizontalDivider(color = BorderPaper)
         MenuTitle("글씨체")
         Row(
@@ -777,12 +799,6 @@ internal fun PracticeSettingsContent(state: PracticeSessionUiState, actions: Pra
             prefs.guideOpacity,
             UserPreferences.MIN_GUIDE_OPACITY..UserPreferences.MAX_GUIDE_OPACITY,
             actions.onGuideOpacity,
-        )
-        MenuSlider(
-            "펜 굵기 · ${String.format("%.1f", prefs.practiceBrushSizeDp)}dp",
-            prefs.brushSizeDp,
-            UserPreferences.MIN_BRUSH_SIZE_DP..UserPreferences.MAX_BRUSH_SIZE_DP,
-            actions.onBrushSize,
         )
         MenuSlider(
             "획 보정 · ${(prefs.stabilizationRatio * 100).roundToInt()}%",

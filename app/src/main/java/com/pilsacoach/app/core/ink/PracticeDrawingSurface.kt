@@ -61,6 +61,7 @@ import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.ScoreWarnText
 import com.pilsacoach.app.ui.theme.SurfaceElevated
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -101,7 +102,6 @@ fun PracticeDrawingSurface(
     onFingerRejected: () -> Unit = {},
     ruledRows: List<RuledRow> = emptyList(),
     marginLineX: Float? = null,
-    showOverlayLabels: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val textureStore = remember { TextureBitmapStore { null } }
@@ -112,11 +112,16 @@ fun PracticeDrawingSurface(
     var pendingStrokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
     SideEffect {
         if (pendingStrokes.isNotEmpty()) {
-            pendingStrokes = if (strokes.isEmpty()) {
-                emptyList()
-            } else {
-                pendingStrokes.filter { pending -> strokes.none { it === pending } }
-            }
+            // strokes가 아직 비어 있어도 버리지 않는다. 첫 획이 상태에 반영되기 전 한 프레임 사라지는 것을 막는다.
+            val remaining = pendingStrokes.filter { pending -> strokes.none { it === pending } }
+            if (remaining.size != pendingStrokes.size) pendingStrokes = remaining
+        }
+    }
+    LaunchedEffect(pendingStrokes) {
+        // 반영 직후 지워져 strokes에 나타나지 않은 획이 화면에 남지 않도록 정리한다.
+        if (pendingStrokes.isNotEmpty()) {
+            delay(PENDING_STROKE_TIMEOUT_MS)
+            pendingStrokes = emptyList()
         }
     }
     val strokesToDraw = remember(strokes, pendingStrokes) {
@@ -446,7 +451,7 @@ fun PracticeDrawingSurface(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 weakOverlays.forEach { (slotIndex, overlay) ->
                     val slot = slots.firstOrNull { it.index == slotIndex } ?: return@forEach
-                    drawWeakOverlay(overlay, slot.rect, showOverlayLabels)
+                    drawWeakOverlay(overlay, slot.rect, showLabel = true)
                 }
             }
         }
@@ -550,6 +555,7 @@ fun PracticeDrawingSurface(
     }
 }
 
+private const val PENDING_STROKE_TIMEOUT_MS = 400L
 private const val WARMUP_BAND_HEIGHT_DP = 240f
 
 /** 글자 한 개를 [r] 안에 실제 폰트 모양으로 꽉 차게 가운데 그린다. */

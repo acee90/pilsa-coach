@@ -34,6 +34,7 @@ class UserPreferencesRepository @Inject constructor(
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val PRACTICE_STYLE = stringPreferencesKey("practice_style")
         val PRACTICE_CELL_SIZE = stringPreferencesKey("practice_cell_size")
+        val PEN_WIDTH_MM = floatPreferencesKey("pen_width_mm")
     }
 
     val preferences: Flow<UserPreferences> = context.userPrefsDataStore.data.map { prefs ->
@@ -63,6 +64,8 @@ class UserPreferencesRepository @Inject constructor(
             practiceCellSize = prefs[Keys.PRACTICE_CELL_SIZE]
                 ?.let { raw -> runCatching { PracticeCellSize.valueOf(raw) }.getOrNull() }
                 ?: PracticeCellSize.MEDIUM,
+            penWidthMm = prefs[Keys.PEN_WIDTH_MM]?.takeIf { it in UserPreferences.PEN_WIDTHS_MM }
+                ?: UserPreferences.DEFAULT_PEN_WIDTH_MM,
         )
     }
 
@@ -108,6 +111,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setPracticeCellSize(size: PracticeCellSize) {
         context.userPrefsDataStore.edit { it[Keys.PRACTICE_CELL_SIZE] = size.name }
+    }
+
+    suspend fun setPenWidthMm(value: Float) {
+        context.userPrefsDataStore.edit { it[Keys.PEN_WIDTH_MM] = value }
     }
 
     suspend fun setAllowFingerTesting(allow: Boolean) {
