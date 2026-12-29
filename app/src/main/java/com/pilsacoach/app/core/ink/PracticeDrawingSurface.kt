@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -108,7 +109,9 @@ fun PracticeDrawingSurface(
     val renderer = remember(textureStore) { CanvasStrokeRenderer.create(textureStore) }
     val identityMatrix = remember { Matrix() }
 
-    // Wet → Dry 전환 시 1프레임 깜빡임 방지용 동기 Snapshot 버퍼
+    // 펜을 뗀 획이 확정 획(strokes)에 반영될 때까지 들고 있는 버퍼.
+    // InProgressStrokes는 콜백을 부른 바로 그 프레임에 쓰던 획을 숨기는데, 재구성은 다음 프레임에 일어난다.
+    // 그래서 이 값은 재구성을 거치지 않도록 Layer 1의 draw 단계에서 읽는다.
     var pendingStrokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
     SideEffect {
         if (pendingStrokes.isNotEmpty()) {
@@ -124,14 +127,6 @@ fun PracticeDrawingSurface(
             pendingStrokes = emptyList()
         }
     }
-    val strokesToDraw = remember(strokes, pendingStrokes) {
-        if (pendingStrokes.isEmpty()) {
-            strokes
-        } else {
-            strokes + pendingStrokes.filter { pending -> strokes.none { it === pending } }
-        }
-    }
-
     // ②번 칸(FADE) 페이드 애니메이션 알파 배수 (1f -> 0.06f / guideOpacity)
     val fadeFactor = remember { Animatable(1f) }
     val isFadeActive = slots.any { it.cellStage == CellStage.FADE && it.index in fadedSlotIndices }
@@ -435,7 +430,7 @@ fun PracticeDrawingSurface(
         // Layer 1: Dry Ink (확정 획 + 동일 프레임 pending 버퍼)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val nativeCanvas = drawContext.canvas.nativeCanvas
-            strokesToDraw.fastForEach { stroke ->
+            val drawStroke = { stroke: Stroke ->
                 nativeCanvas.withSave {
                     renderer.draw(
                         canvas = this,
@@ -443,6 +438,10 @@ fun PracticeDrawingSurface(
                         strokeToScreenTransform = identityMatrix,
                     )
                 }
+            }
+            strokes.fastForEach(drawStroke)
+            pendingStrokes.fastForEach { pending ->
+                if (strokes.none { it === pending }) drawStroke(pending)
             }
         }
 
@@ -488,6 +487,8 @@ fun PracticeDrawingSurface(
                 },
                 onStrokesFinished = { newStrokes ->
                     pendingStrokes = pendingStrokes + newStrokes
+                    // 상태 변경 알림은 보통 다음 프레임에 전달된다. 지금 전달해 이번 프레임에 Layer 1을 다시 그리게 한다.
+                    Snapshot.sendApplyNotifications()
                     currentOnStrokesFinished(newStrokes)
                 },
                 textureBitmapStore = textureStore,
