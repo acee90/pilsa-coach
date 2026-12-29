@@ -31,7 +31,7 @@ android
 
 ## Capabilities and Constraints
 - **MVP scope & layout**: Portrait-only tablet layout (`android:screenOrientation="portrait"`); landscape support and dark mode are deferred to post-MVP (`v0.2+`).
-- **Offline-first & local privacy**: All scoring, skeleton extraction, Room database persistence (`strokes_blob`, session state, stats, streaks, custom texts), DataStore preferences, and SAF-imported user fonts stay strictly on-device with no user accounts, cloud sync, or external API calls.
+- **Offline-first & local privacy**: All scoring, skeleton extraction, Room database persistence (`strokes_blob`, session state, stats, streaks, custom texts), DataStore preferences, and SAF-imported user fonts stay strictly on-device with no user accounts, cloud sync, or external API calls. **Debug-build exception**: debug builds only send scoring attempts (practiced target characters including those from custom texts, normalized stroke coordinates, scores, device model) to a debug telemetry server for testing; release builds send nothing.
 - **Silent UX**: Feedback uses visual animations and subtle haptics only; no audio or sound assets.
 - **Language**: Korean-only user-facing UI copy and Hangul practice curriculum.
 - **Stylus ergonomics**: S Pen-only input (`TOOL_TYPE_STYLUS`) with palm rejection by default, S Pen primary side-button (`BUTTON_STYLUS_PRIMARY`) stroke eraser (no Air Actions), bottom palm-rest safe zone below the writing area, and an opt-in `"손가락 필기 허용 (개발/테스트용)"` toggle in Settings for emulator or non-stylus testing.
@@ -58,5 +58,5 @@ android
 1. **Write, never color in**: Always align guidance to the user's real stroke width and gradually fade support toward independent writing.
 2. **Diagnose structure, prescribe precision**: Break Hangul into its 6 structural forms and 5 concrete geometric metrics so feedback explains *what* to adjust next.
 3. **Calm, silent consistency over pressure**: Replace countdown timers and harsh gates with card-based daily quotas, same-day resume, and gentle encouragement.
-4. **Private and instant on-device**: Keep personal texts, imported fonts, and handwriting strokes local with zero network dependency.
+4. **Private and instant on-device**: Keep personal texts, imported fonts, and handwriting strokes local with zero network dependency in release builds (debug builds send test telemetry only).
 5. **Respect real tablet ergonomics**: Protect S Pen input, palm rest space, and readable Korean hierarchy on portrait tablets first.
