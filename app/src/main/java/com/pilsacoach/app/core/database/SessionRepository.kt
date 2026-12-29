@@ -97,15 +97,9 @@ class SessionRepository @Inject constructor(
         }
     }
 
-    fun saveCardAttemptsAndEmaAsync(
-        sessionId: Long,
-        cardIndex: Int,
-        records: List<GradedSlotRecord>,
-    ) {
-        if (records.isEmpty()) return
-        backgroundScope.launch {
-            saveCardAttemptsAndEma(sessionId, cardIndex, records)
-        }
+    /** 화면이 사라져도 끝까지 실행해야 하는 채점·저장 작업을 돌린다. */
+    fun launchPersist(block: suspend () -> Unit) {
+        backgroundScope.launch { block() }
     }
 
     fun observeResumableDailySession(): Flow<PracticeSessionEntity?> =
@@ -355,9 +349,13 @@ class SessionRepository @Inject constructor(
             }
             attemptDao.insertAll(entities)
 
-            for (rec in valid) {
-                if (!EmaCalculator.shouldUpdateEma(rec.slot.cellStage)) continue
-                val syllable = rec.result.syllable ?: continue
+            // 같은 글자를 한 카드에서 여러 번 써도 통계에는 평균 1회로 반영해 반복량이 약점 진단을 왜곡하지 않게 한다.
+            val independentByChar = valid
+                .filter { EmaCalculator.shouldUpdateEma(it.slot.cellStage) }
+                .groupBy { it.slot.targetChar }
+            for (repeats in independentByChar.values) {
+                val syllable = repeats.first().result.syllable ?: continue
+                val meanScore = repeats.map { it.result.scoreTotal }.average().toFloat()
                 for (key in syllable.statKeys()) {
                     val existing = statDao.getByKey(key)
                     val prevCount = existing?.attemptCount ?: 0
@@ -366,7 +364,7 @@ class SessionRepository @Inject constructor(
                         HangulStatEntity(
                             key = key,
                             attemptCount = prevCount + 1,
-                            emaScore = EmaCalculator.updateEma(prevEma, prevCount, rec.result.scoreTotal),
+                            emaScore = EmaCalculator.updateEma(prevEma, prevCount, meanScore),
                             lastUpdatedAt = now,
                         ),
                     )
@@ -450,11 +448,14 @@ class SessionRepository @Inject constructor(
         } else {
             emptyList()
         }
-        val latestPrevByChar = prevAttempts.groupBy { it.targetChar }.mapValues { it.value.first() }
+        val latestPrevByChar = prevAttempts.groupBy { it.targetChar }.mapValues { (_, rows) ->
+            meanMetrics(rows.filter { it.sessionId == rows.first().sessionId && it.cardIndex == rows.first().cardIndex })
+        }
 
         // 1. 가장 크게 개선된 글자/지표 찾기
         var bestImprovement: ImprovementHighlight? = null
-        for (today in independentAttempts) {
+        val meanByChar = independentAttempts.groupBy { it.targetChar }.values.map(::meanMetrics)
+        for (today in meanByChar) {
             val prev = latestPrevByChar[today.targetChar] ?: continue
             val metricDeltas = listOf(
                 ScoringMetric.ALIGNMENT to (today.scoreAlignment - prev.scoreAlignment),
@@ -547,6 +548,15 @@ class SessionRepository @Inject constructor(
             beforeAfterPairs = beforeAfterPairs,
         )
     }
+
+    /** 같은 글자를 여러 번 쓴 기록의 지표 평균. 반복 중 우연히 잘 나온 한 번이 향상으로 보이지 않게 한다. */
+    private fun meanMetrics(rows: List<CharacterAttemptEntity>): CharacterAttemptEntity = rows.first().copy(
+        scoreAlignment = rows.map { it.scoreAlignment }.average().toFloat(),
+        scoreSize = rows.map { it.scoreSize }.average().toFloat(),
+        scoreSimilarity = rows.map { it.scoreSimilarity }.average().toFloat(),
+        scoreZoneBalance = rows.map { it.scoreZoneBalance }.average().toFloat(),
+        scoreTilt = rows.map { it.scoreTilt }.average().toFloat(),
+    )
 
     private fun todayStartMillis(): Long {
         return LocalDate.now()

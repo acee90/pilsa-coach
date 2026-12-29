@@ -12,6 +12,8 @@ import com.pilsacoach.app.core.curriculum.WarmupPattern
 import com.pilsacoach.app.core.database.GradedSlotRecord
 import com.pilsacoach.app.core.database.GridType
 import com.pilsacoach.app.core.database.GuideMode
+import com.pilsacoach.app.core.database.PracticeCellSize
+import com.pilsacoach.app.core.database.PracticeStyle
 import com.pilsacoach.app.core.database.SessionRepository
 import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.core.database.UserPreferencesRepository
@@ -19,20 +21,25 @@ import com.pilsacoach.app.core.database.entities.FontProfileEntity
 import com.pilsacoach.app.core.font.FallbackTypefaceResolver
 import com.pilsacoach.app.core.font.FontRepository
 import com.pilsacoach.app.core.hangul.HangulDecomposer
-import com.pilsacoach.app.core.ink.CellLayoutCalculator
 import com.pilsacoach.app.core.ink.CellRect
 import com.pilsacoach.app.core.ink.CellSlot
 import com.pilsacoach.app.core.ink.CellSlotMapper
 import com.pilsacoach.app.core.ink.CellStage
+import com.pilsacoach.app.core.ink.PageMetrics
 import com.pilsacoach.app.core.ink.PilsaBrushFactory
+import com.pilsacoach.app.core.ink.PracticePage
+import com.pilsacoach.app.core.ink.PracticePagePlanner
 import com.pilsacoach.app.core.ink.StrokeEraser
 import com.pilsacoach.app.core.ink.StrokePointExtractor
+import com.pilsacoach.app.core.scoring.CharacterScoreResult
+import com.pilsacoach.app.core.scoring.EmaCalculator
 import com.pilsacoach.app.core.scoring.InvalidInputFlag
 import com.pilsacoach.app.core.scoring.PointResampler
 import com.pilsacoach.app.core.scoring.ScoringEngine
-import com.pilsacoach.app.core.scoring.WeakOverlay
+import com.pilsacoach.app.core.scoring.SentenceAggregateMetrics
 import com.pilsacoach.app.core.skeleton.GlyphGuideData
 import com.pilsacoach.app.core.skeleton.GlyphGuideRepository
+import com.pilsacoach.app.core.skeleton.NormalizedPoint
 import com.pilsacoach.app.ui.theme.InkPrimary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +59,24 @@ enum class SessionNoticeTone {
     WARNING,
 }
 
+/** 한 장에 놓인 카드 하나의 실시간 채점 결과. */
+data class CardFeedback(
+    /** 혼자 쓴 칸들의 평균 점수. 아직 가이드·페이드 칸만 썼으면 null. */
+    val score: Float?,
+    val writtenCount: Int,
+    val primary: CharacterScoreResult,
+    val sentenceMetrics: SentenceAggregateMetrics? = null,
+)
+
+/** 가장 최근에 쓴 글자. 확대 비교 영역에서 크게 보여준다. */
+data class FocusedAttempt(
+    val cardIndex: Int,
+    val slotIndex: Int,
+    val result: CharacterScoreResult,
+    val polylines: List<List<NormalizedPoint>>,
+    val brushRatio: Float,
+)
+
 data class PracticeSessionUiState(
     val isLoadingSession: Boolean = true,
     val sessionId: Long = -1L,
@@ -63,7 +88,7 @@ data class PracticeSessionUiState(
     val fonts: List<FontProfileEntity> = emptyList(),
     val selectedFont: FontProfileEntity? = null,
     val preferences: UserPreferences = UserPreferences(),
-    val slots: List<CellSlot> = emptyList(),
+    val page: PracticePage? = null,
     val glyphGuides: Map<Char, GlyphGuideData> = emptyMap(),
     val fallbackTypefaces: Map<Char, Typeface> = emptyMap(),
     val hasFallbackGlyph: Boolean = false,
@@ -73,15 +98,22 @@ data class PracticeSessionUiState(
     val isManualEraserMode: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val isGrading: Boolean = false,
-    val gradingSummary: GradingSummary? = null,
-    val weakOverlays: Map<Int, WeakOverlay> = emptyMap(),
+    val feedback: Map<Int, CardFeedback> = emptyMap(),
+    val focused: FocusedAttempt? = null,
     val noticeMessage: String? = null,
     val noticeTone: SessionNoticeTone = SessionNoticeTone.INFO,
     val comboCount: Int = 0,
     val completedReportSessionId: Long? = null,
     val loadError: String? = null,
 ) {
+    val slots: List<CellSlot> get() = page?.slots.orEmpty()
+
+    /** 화면에 함께 보이는 카드 범위. */
+    val visibleCards: IntRange get() = page?.cardIndices ?: cardIndex..cardIndex
+
+    val isLastPage: Boolean get() = cards.isNotEmpty() && visibleCards.last >= cards.lastIndex
+
+    /** 장의 첫 카드. */
     val currentCard: SessionCard?
         get() = cards.getOrNull(cardIndex)
 
@@ -97,17 +129,41 @@ data class PracticeSessionUiState(
             return warmupPatternIndex >= card.patterns.lastIndex
         }
 
-    val currentStructureTag: String?
+    val headline: String
         get() = when (val card = currentCard) {
-            is SessionCard.WarmupCard -> "워밍업"
-            is SessionCard.SingleCharCard -> {
-                HangulDecomposer.decompose(card.targetChar.first())?.structureType?.displayName
+            null -> ""
+            is SessionCard.WarmupCard ->
+                "워밍업 ${warmupPatternIndex + 1}/${card.patterns.size} · ${currentWarmupPattern?.displayName.orEmpty()}"
+            else -> if (visibleCards.first == visibleCards.last) {
+                card.title
+            } else {
+                val shown = visibleCards.mapNotNull { cards.getOrNull(it) }
+                val counts = listOf(
+                    "글자" to shown.count { it is SessionCard.SingleCharCard },
+                    "단어" to shown.count { it is SessionCard.WordCard },
+                    "문장" to shown.count { it is SessionCard.SentenceCard },
+                ).filter { it.second > 0 }
+                counts.joinToString(" · ") { "${it.first} ${it.second}개" } + " 이어 쓰기"
             }
-            is SessionCard.WordCard -> "단어 · ${card.word.length}칸"
-            is SessionCard.SentenceCard -> if (card.source.isNotBlank()) card.source else "줄노트 문장"
-            null -> null
         }
 }
+
+val SessionCard.title: String
+    get() = when (this) {
+        is SessionCard.WarmupCard -> "워밍업"
+        is SessionCard.SingleCharCard -> targetChar
+        is SessionCard.WordCard -> word
+        is SessionCard.SentenceCard -> text
+    }
+
+val SessionCard.caption: String
+    get() = when (this) {
+        is SessionCard.WarmupCard -> ""
+        is SessionCard.SingleCharCard ->
+            targetChar.firstOrNull()?.let { HangulDecomposer.decompose(it) }?.structureType?.displayName.orEmpty()
+        is SessionCard.WordCard -> "단어"
+        is SessionCard.SentenceCard -> source
+    }
 
 @HiltViewModel
 class PracticeSessionViewModel @Inject constructor(
@@ -126,18 +182,22 @@ class PracticeSessionViewModel @Inject constructor(
 
     private val history = mutableListOf<List<Stroke>>(emptyList())
     private var historyIndex = 0
-    private val eraser = StrokeEraser()
+    private val eraser = StrokeEraser(eraserPaddingPx = 12f)
     private val sessionStartMillis = System.currentTimeMillis()
     private var baseElapsedMillis = 0L
     private var canvasSize: IntSize = IntSize.Zero
     private var density: Float = 2f
-    private var currentBrushSizePx: Float = UserPreferences.DEFAULT_BRUSH_SIZE_DP * density
-    private var gradingEventSeq = 0L
+    private var pxPerMm: Float = density * 160f / 25.4f
+    private var currentBrushSizePx: Float = UserPreferences.DEFAULT_PEN_WIDTH_MM * pxPerMm
     private var liveScoreJob: Job? = null
-    private var cardVersion = 0L
-    private var cardPersisted = false
-    private var lastEvaluation: CardEvaluation? = null
-    private var lastEvaluationVersion = -1L
+    private var guideJob: Job? = null
+    private var strokeVersion = 0L
+    private var activeSlotIndex: Int? = null
+    private var hasWrittenWithPen = false
+    /** 칸별 최근 채점 결과. 획이 그대로면 다시 채점하지 않는다. */
+    private var slotCache: Map<Int, CachedGrade> = emptyMap()
+    /** 이미 저장한 칸의 획. 같은 필기가 두 번 저장되지 않게 한다. */
+    private val persistedSlotStrokes = HashMap<Int, List<Stroke>>()
     private var isTransitioning = false
     private var sessionFontInitialized = false
     private var activeFontId: String? = null
@@ -167,6 +227,7 @@ class PracticeSessionViewModel @Inject constructor(
             preferencesRepository.preferences.collect { prefs ->
                 _uiState.update { it.copy(preferences = prefs) }
                 rebuildBrush(prefs)
+                relayout()
             }
         }
 
@@ -192,22 +253,22 @@ class PracticeSessionViewModel @Inject constructor(
                     selectedFont = font,
                 )
             }
-            recomputeSlots()
-            loadGuidesAndPrefetch(font)
+            relayout()
         }
     }
 
-    fun onDensityChanged(newDensity: Float) {
-        if (newDensity <= 0f || newDensity == density) return
+    fun onDisplayMetricsChanged(newDensity: Float, newPxPerMm: Float) {
+        if (newDensity <= 0f || newPxPerMm <= 0f || (newDensity == density && newPxPerMm == pxPerMm)) return
         density = newDensity
+        pxPerMm = newPxPerMm
         rebuildBrush(_uiState.value.preferences)
-        recomputeSlots()
+        relayout()
     }
 
     fun onCanvasSizeChanged(size: IntSize) {
         if (size == canvasSize || size.width <= 0 || size.height <= 0) return
         canvasSize = size
-        recomputeSlots()
+        relayout()
     }
 
     fun selectFont(fontId: String) {
@@ -232,8 +293,8 @@ class PracticeSessionViewModel @Inject constructor(
         }
     }
 
-    fun setBrushSizeDp(value: Float) {
-        viewModelScope.launch { preferencesRepository.setBrushSizeDp(value) }
+    fun setPenWidthMm(value: Float) {
+        viewModelScope.launch { preferencesRepository.setPenWidthMm(value) }
     }
 
     fun setStabilizationRatio(value: Float) {
@@ -252,12 +313,24 @@ class PracticeSessionViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.setGridType(gridType) }
     }
 
+    fun setPracticeStyle(style: PracticeStyle) {
+        viewModelScope.launch { preferencesRepository.setPracticeStyle(style) }
+    }
+
+    fun setPracticeCellSize(size: PracticeCellSize) {
+        viewModelScope.launch { preferencesRepository.setPracticeCellSize(size) }
+    }
+
     fun toggleEraserMode() {
         _uiState.update { it.copy(isManualEraserMode = !it.isManualEraserMode) }
     }
 
     fun onCellStrokeStarted(slotIndex: Int) {
         liveScoreJob?.cancel()
+        // 다음 칸으로 넘어가면 앞 글자가 끝난 것이므로 바로 채점한다. 같은 칸에서는 쓰는 중으로 보고 기다린다.
+        val previousSlot = activeSlotIndex
+        activeSlotIndex = slotIndex
+        if (previousSlot != null && previousSlot != slotIndex) scheduleLiveScoring(0L)
         val slot = _uiState.value.slots.firstOrNull { it.index == slotIndex } ?: return
         if (slot.cellStage == CellStage.FADE && slotIndex !in _uiState.value.fadedSlotIndices) {
             _uiState.update { it.copy(fadedSlotIndices = it.fadedSlotIndices + slotIndex) }
@@ -266,6 +339,7 @@ class PracticeSessionViewModel @Inject constructor(
 
     fun onStrokesFinished(finished: List<Stroke>) {
         if (finished.isEmpty()) return
+        hasWrittenWithPen = true
         val current = history.getOrElse(historyIndex) { emptyList() }
         clearNoticeOnly()
         onStrokesMutated(current + finished, commitToHistory = true, debounceMs = LIVE_PREVIEW_DEBOUNCE_MS)
@@ -331,15 +405,13 @@ class PracticeSessionViewModel @Inject constructor(
 
     fun clearCanvas() {
         liveScoreJob?.cancel()
-        cardVersion++
-        cardPersisted = false
+        strokeVersion++
         val current = history.getOrElse(historyIndex) { emptyList() }
         _uiState.update {
             it.copy(
                 fadedSlotIndices = emptySet(),
-                isGrading = false,
-                gradingSummary = null,
-                weakOverlays = emptyMap(),
+                feedback = emptyMap(),
+                focused = null,
                 noticeMessage = null,
                 warmupCompleted = false,
             )
@@ -354,7 +426,7 @@ class PracticeSessionViewModel @Inject constructor(
         if (state.isLoadingSession || state.cards.isEmpty()) return
         if (state.currentCard !is SessionCard.WarmupCard) return
         if (state.warmupCompleted) {
-            nextCardOrFinish()
+            nextPageOrFinish()
             return
         }
         if (state.strokes.isEmpty()) {
@@ -388,6 +460,8 @@ class PracticeSessionViewModel @Inject constructor(
     }
 
     fun onFingerTouchRejected() {
+        // 펜으로 쓰는 사람의 손바닥이 닿은 것이므로 안내를 띄우지 않는다.
+        if (hasWrittenWithPen) return
         _uiState.update {
             it.copy(
                 noticeMessage = "S펜으로 필기해 주세요 · 손가락 테스트는 설정에서 켤 수 있어요",
@@ -397,65 +471,61 @@ class PracticeSessionViewModel @Inject constructor(
     }
 
     /**
-     * 현재 카드의 미저장 결과를 비동기로 Room/EMA(+디버그 텔레메트리)에 남기고 진행 시간을 저장한다.
-     * 화면 이탈 시 호출되므로 ViewModel 종료 후에도 살아남는 Repository backgroundScope를 사용한다.
+     * 아직 저장하지 않은 필기를 채점·저장하고 이어서 시작할 위치와 진행 시간을 남긴다.
+     * 화면 이탈 시 호출되므로 ViewModel 종료 후에도 살아남는 Repository scope를 사용한다.
      */
     fun persistElapsedTime() {
         val state = _uiState.value
         if (state.isLoadingSession || state.cards.isEmpty() || sessionId <= 0L) return
-        val elapsed = baseElapsedMillis + (System.currentTimeMillis() - sessionStartMillis)
-        sessionRepository.persistProgressAsync(sessionId, state.cardIndex, elapsed)
-        if (!cardPersisted && state.currentCard !is SessionCard.WarmupCard && state.strokes.isNotEmpty()) {
-            val font = state.selectedFont ?: return
-            cardPersisted = true
-            val snapshotState = state
-            val cardIdx = state.cardIndex
-            val cachedRecords = lastEvaluationIfCurrent()?.records
-            if (cachedRecords != null && cachedRecords.isNotEmpty()) {
-                sessionRepository.saveCardAttemptsAndEmaAsync(sessionId, cardIdx, cachedRecords)
-            } else {
-                val sid = sessionId
-                viewModelScope.launch {
-                    val eval = evaluateCard(snapshotState, font, isLivePreview = false) ?: return@launch
-                    sessionRepository.saveCardAttemptsAndEmaAsync(sid, cardIdx, eval.records)
-                }
-            }
-        }
+        sessionRepository.persistProgressAsync(sessionId, resumeIndex(state), elapsedMillis())
+        savePageAsync(state)
     }
 
-    fun previousCard() {
+    private fun elapsedMillis() = baseElapsedMillis + (System.currentTimeMillis() - sessionStartMillis)
+
+    /** 이어서 열 카드. 한 장에서 앞의 글자를 이미 썼다면 아직 쓰지 않은 첫 글자부터 시작한다. */
+    private fun resumeIndex(state: PracticeSessionUiState): Int =
+        firstUnwrittenCard(state) ?: state.visibleCards.last
+
+    private fun firstUnwrittenCard(state: PracticeSessionUiState): Int? {
+        if (state.strokes.isEmpty() || state.slots.isEmpty()) return state.cardIndex
+        val slotCards = state.slots.associate { it.index to it.cardIndex }
+        val written = groupStrokesBySlot(state.strokes, state.slots).keys.mapNotNull { slotCards[it] }.toSet()
+        return state.visibleCards.firstOrNull { it !in written }
+    }
+
+    fun previousPage() {
         val state = _uiState.value
         if (state.isLoadingSession || state.cards.isEmpty() || state.cardIndex <= 0 || isTransitioning) return
+        val metrics = pageMetrics(state) ?: return
+        val target = PracticePagePlanner.previousPageStart(state.cards, state.cardIndex, metrics) ?: return
         isTransitioning = true
         liveScoreJob?.cancel()
-        val prevIdx = state.cardIndex - 1
-        val elapsed = baseElapsedMillis + (System.currentTimeMillis() - sessionStartMillis)
         viewModelScope.launch {
             try {
-                persistCurrentCardIfNeeded(state, updateCombo = false)
-                sessionRepository.advanceCardIndex(sessionId, prevIdx, elapsed)
-                switchToCard(prevIdx, state.selectedFont)
+                savePage(state, updateCombo = false)
+                sessionRepository.advanceCardIndex(sessionId, target, elapsedMillis())
+                switchToCard(target)
             } finally {
                 isTransitioning = false
             }
         }
     }
 
-    fun nextCardOrFinish() {
+    fun nextPageOrFinish() {
         val state = _uiState.value
         if (state.isLoadingSession || state.cards.isEmpty() || isTransitioning) return
         isTransitioning = true
         liveScoreJob?.cancel()
-        val elapsed = baseElapsedMillis + (System.currentTimeMillis() - sessionStartMillis)
         viewModelScope.launch {
             try {
-                persistCurrentCardIfNeeded(state, updateCombo = true)
-                if (state.cardIndex < state.cards.lastIndex) {
-                    val nextIdx = state.cardIndex + 1
-                    sessionRepository.advanceCardIndex(sessionId, nextIdx, elapsed)
-                    switchToCard(nextIdx, state.selectedFont)
+                savePage(state, updateCombo = true)
+                if (!state.isLastPage) {
+                    val target = state.visibleCards.last + 1
+                    sessionRepository.advanceCardIndex(sessionId, target, elapsedMillis())
+                    switchToCard(target)
                 } else {
-                    sessionRepository.completeSession(sessionId, elapsed)
+                    sessionRepository.completeSession(sessionId, elapsedMillis())
                     _uiState.update { it.copy(completedReportSessionId = sessionId) }
                 }
             } finally {
@@ -464,51 +534,71 @@ class PracticeSessionViewModel @Inject constructor(
         }
     }
 
-    private fun switchToCard(targetIndex: Int, font: FontProfileEntity?) {
-        cardVersion++
-        cardPersisted = false
-        lastEvaluation = null
-        lastEvaluationVersion = -1L
+    private fun switchToCard(targetIndex: Int) {
         _uiState.update {
             it.copy(
                 cardIndex = targetIndex,
                 warmupPatternIndex = 0,
                 warmupCompleted = false,
-                fadedSlotIndices = emptySet(),
-                isGrading = false,
-                gradingSummary = null,
-                weakOverlays = emptyMap(),
                 noticeMessage = null,
             )
         }
-        resetStrokes()
-        recomputeSlots()
-        font?.let { loadGuidesAndPrefetch(it) }
+        resetPageInk()
+        relayout()
     }
 
-    private suspend fun persistCurrentCardIfNeeded(
-        state: PracticeSessionUiState,
-        updateCombo: Boolean,
-    ) {
-        val card = state.currentCard ?: return
-        if (card is SessionCard.WarmupCard || state.strokes.isEmpty() || cardPersisted) return
-        val font = state.selectedFont ?: return
-        val eval = lastEvaluationIfCurrent() ?: evaluateCard(state, font, isLivePreview = false) ?: return
-        cardPersisted = true
-        sessionRepository.saveCardAttemptsAndEma(
-            sessionId = sessionId,
-            cardIndex = state.cardIndex,
-            records = eval.records,
-        )
-        if (updateCombo) {
-            val result = eval.summary.primaryResult
-            val nextCombo = if (!result.shouldSuggestRetry && result.scoreTotal >= 75f) {
-                state.comboCount + 1
-            } else {
-                0
-            }
-            _uiState.update { it.copy(comboCount = nextCombo) }
+    /** 필기·채점 상태를 모두 비운다. 저장은 호출하는 쪽에서 먼저 처리한다. */
+    private fun resetPageInk() {
+        strokeVersion++
+        slotCache = emptyMap()
+        persistedSlotStrokes.clear()
+        activeSlotIndex = null
+        _uiState.update {
+            it.copy(
+                fadedSlotIndices = emptySet(),
+                feedback = emptyMap(),
+                focused = null,
+            )
         }
+        resetStrokes()
+    }
+
+    /** 저장이 필요한 칸만 골라 저장 대상으로 표시한다. 메인 스레드에서만 호출한다. */
+    private fun claimUnsavedSlots(state: PracticeSessionUiState): Map<Int, List<Stroke>> {
+        if (state.strokes.isEmpty() || state.slots.isEmpty()) return emptyMap()
+        val unsaved = groupStrokesBySlot(state.strokes, state.slots)
+            .filter { (slot, strokes) -> persistedSlotStrokes[slot] != strokes }
+        persistedSlotStrokes.putAll(unsaved)
+        return unsaved
+    }
+
+    private fun savePageAsync(state: PracticeSessionUiState) {
+        val font = state.selectedFont ?: return
+        val unsaved = claimUnsavedSlots(state)
+        if (unsaved.isEmpty()) return
+        val cache = slotCache
+        val brushPx = currentBrushSizePx
+        sessionRepository.launchPersist {
+            gradeSlots(state, font, unsaved, cache, brushPx)
+                .map { it.record }
+                .groupBy { it.slot.cardIndex }
+                .forEach { (card, records) -> sessionRepository.saveCardAttemptsAndEma(sessionId, card, records) }
+        }
+    }
+
+    private suspend fun savePage(state: PracticeSessionUiState, updateCombo: Boolean) {
+        val font = state.selectedFont ?: return
+        val unsaved = claimUnsavedSlots(state)
+        if (unsaved.isEmpty()) return
+        val records = gradeSlots(state, font, unsaved, slotCache, currentBrushSizePx).map { it.record }
+        var combo = state.comboCount
+        for ((card, cardRecords) in records.groupBy { it.slot.cardIndex }.toSortedMap()) {
+            sessionRepository.saveCardAttemptsAndEma(sessionId, card, cardRecords)
+            val feedback = buildFeedback(cardRecords, state.cards.getOrNull(card))
+            val score = feedback.score ?: feedback.primary.scoreTotal
+            combo = if (score >= 75f && !feedback.primary.shouldSuggestRetry) combo + 1 else 0
+        }
+        if (updateCombo) _uiState.update { it.copy(comboCount = combo) }
     }
 
     private fun onStrokesMutated(
@@ -516,10 +606,7 @@ class PracticeSessionViewModel @Inject constructor(
         commitToHistory: Boolean,
         debounceMs: Long,
     ) {
-        cardVersion++
-        cardPersisted = false
-        lastEvaluation = null
-        lastEvaluationVersion = -1L
+        strokeVersion++
         liveScoreJob?.cancel()
         if (commitToHistory) {
             commitStrokes(newStrokes)
@@ -529,9 +616,8 @@ class PracticeSessionViewModel @Inject constructor(
         if (newStrokes.isEmpty()) {
             _uiState.update {
                 it.copy(
-                    isGrading = false,
-                    gradingSummary = null,
-                    weakOverlays = emptyMap(),
+                    feedback = emptyMap(),
+                    focused = null,
                     noticeMessage = null,
                 )
             }
@@ -542,144 +628,93 @@ class PracticeSessionViewModel @Inject constructor(
 
     private fun scheduleLiveScoring(debounceMs: Long) {
         liveScoreJob?.cancel()
-        val targetVersion = cardVersion
+        val targetVersion = strokeVersion
         liveScoreJob = viewModelScope.launch {
             delay(debounceMs)
             val state = _uiState.value
-            val card = state.currentCard
-            if (state.isLoadingSession || card == null || card is SessionCard.WarmupCard || state.strokes.isEmpty()) {
-                return@launch
-            }
+            if (state.isLoadingSession || state.slots.isEmpty() || state.strokes.isEmpty()) return@launch
             val font = state.selectedFont ?: return@launch
-            _uiState.update { it.copy(isGrading = true) }
-            val eval = evaluateCard(state, font, isLivePreview = true)
-            if (targetVersion != cardVersion) return@launch
-            if (eval == null) {
-                _uiState.update {
-                    it.copy(
-                        isGrading = false,
-                        gradingSummary = null,
-                        weakOverlays = emptyMap(),
-                    )
-                }
-                return@launch
-            }
-            lastEvaluation = eval
-            lastEvaluationVersion = targetVersion
+            val bySlot = groupStrokesBySlot(state.strokes, state.slots)
+            val graded = gradeSlots(state, font, bySlot, slotCache, currentBrushSizePx)
+            if (targetVersion != strokeVersion) return@launch
+            slotCache = graded.associateBy { it.record.slot.index }
+            val lastSlot = state.strokes.asReversed()
+                .firstNotNullOfOrNull { stroke -> bySlot.entries.firstOrNull { stroke in it.value }?.key }
+            val focused = lastSlot?.let { slotCache[it] }
             _uiState.update {
                 it.copy(
-                    isGrading = false,
-                    gradingSummary = eval.summary,
-                    weakOverlays = eval.overlays,
+                    feedback = graded.map { g -> g.record }
+                        .groupBy { r -> r.slot.cardIndex }
+                        .mapValues { (card, records) -> buildFeedback(records, state.cards.getOrNull(card)) },
+                    focused = focused?.let { g ->
+                        FocusedAttempt(
+                            cardIndex = g.record.slot.cardIndex,
+                            slotIndex = g.record.slot.index,
+                            result = g.record.result,
+                            polylines = g.polylines,
+                            brushRatio = g.record.brushSizePx / g.record.slot.rect.width.coerceAtLeast(1f),
+                        )
+                    },
                 )
             }
         }
     }
 
-    private suspend fun evaluateCard(
+    private suspend fun gradeSlots(
         state: PracticeSessionUiState,
         font: FontProfileEntity,
-        isLivePreview: Boolean,
-    ): CardEvaluation? {
-        val card = state.currentCard ?: return null
-        val writableSlots = state.slots.filter { it.isWritable }
-        val strokesBySlot = groupStrokesBySlot(state.strokes, state.slots)
-        if (writableSlots.isEmpty() || strokesBySlot.isEmpty()) return null
-
-        val guideMap = HashMap<Char, GlyphGuideData>(state.glyphGuides)
-        for (slot in writableSlots) {
-            if (strokesBySlot[slot.index].isNullOrEmpty()) continue
-            if (slot.targetChar !in guideMap) {
-                guideMap[slot.targetChar] = guideRepository.getGuide(font, slot.targetChar).guide
-            }
+        strokesBySlot: Map<Int, List<Stroke>>,
+        cache: Map<Int, CachedGrade>,
+        brushPx: Float,
+    ): List<CachedGrade> {
+        val slots = state.slots.filter { it.isWritable && !strokesBySlot[it.index].isNullOrEmpty() }
+        val guides = HashMap<Char, GlyphGuideData>()
+        for (ch in slots.map { it.targetChar }.distinct()) {
+            guides[ch] = guideRepository.getGuide(font, ch).guide
         }
-
-        val brushPx = currentBrushSizePx
         return withContext(Dispatchers.Default) {
-            val gradedRecords = ArrayList<GradedSlotRecord>()
-            val overlays = HashMap<Int, WeakOverlay>()
-            val rowBounds = HashMap<Int, MutableList<CellRect>>()
-            var guideScore: Float? = null
-            var fadeScore: Float? = null
-
-            for (slot in writableSlots) {
-                val slotStrokes = strokesBySlot[slot.index].orEmpty()
-                if (slotStrokes.isEmpty()) continue
-                val guide = guideMap[slot.targetChar] ?: continue
-                val polylines = StrokePointExtractor.extractNormalizedPolylines(slotStrokes, slot.rect)
-                val baselineY = if (card is SessionCard.SentenceCard) 0.86f else null
-                val result = ScoringEngine.scoreCharacter(
-                    targetChar = slot.targetChar,
-                    guide = guide,
-                    userPolylines = polylines,
-                    expectedBaselineY = baselineY,
-                )
-                gradedRecords.add(GradedSlotRecord(slot, slotStrokes, brushPx, result))
-
-                if (card is SessionCard.SentenceCard && result.invalidFlag == InvalidInputFlag.NONE) {
-                    val pts = PointResampler.resamplePolylines(polylines)
-                    if (pts.isNotEmpty()) {
-                        rowBounds.getOrPut(slot.row) { ArrayList() }.add(PointResampler.computeBounds(pts))
+            slots.map { slot ->
+                val strokes = strokesBySlot.getValue(slot.index)
+                val guide = guides.getValue(slot.targetChar)
+                cache[slot.index]
+                    ?.takeIf { it.guide === guide && it.record.slot == slot && it.record.strokes == strokes }
+                    ?: run {
+                        val polylines = StrokePointExtractor.extractNormalizedPolylines(strokes, slot.rect)
+                        val inSentence = state.cards.getOrNull(slot.cardIndex) is SessionCard.SentenceCard
+                        val result = ScoringEngine.scoreCharacter(
+                            targetChar = slot.targetChar,
+                            guide = guide,
+                            userPolylines = polylines,
+                            expectedBaselineY = if (inSentence) 0.86f else null,
+                        )
+                        CachedGrade(guide, polylines, GradedSlotRecord(slot, strokes, brushPx, result))
                     }
-                }
-
-                when (slot.cellStage) {
-                    CellStage.GUIDE -> guideScore = result.scoreTotal
-                    CellStage.FADE -> fadeScore = result.scoreTotal
-                    else -> result.weakOverlay?.let { overlays[slot.index] = it }
-                }
             }
-
-            if (gradedRecords.isEmpty()) return@withContext null
-
-            val primaryRecord = if (card is SessionCard.SingleCharCard) {
-                gradedRecords.firstOrNull { it.slot.cellStage == CellStage.BLANK } ?: gradedRecords.last()
-            } else {
-                gradedRecords.minByOrNull { it.result.scoreTotal } ?: gradedRecords.first()
-            }
-
-            val displayResult = if (card is SessionCard.SingleCharCard) {
-                primaryRecord.result
-            } else {
-                val avgTotal = gradedRecords.map { it.result.scoreTotal }.average().toFloat()
-                primaryRecord.result.copy(
-                    scoreTotal = avgTotal,
-                    scoreAlignment = gradedRecords.map { it.result.scoreAlignment }.average().toFloat(),
-                    scoreSize = gradedRecords.map { it.result.scoreSize }.average().toFloat(),
-                    scoreSimilarity = gradedRecords.map { it.result.scoreSimilarity }.average().toFloat(),
-                    scoreZoneBalance = gradedRecords.map { it.result.scoreZoneBalance }.average().toFloat(),
-                    scoreTilt = gradedRecords.map { it.result.scoreTilt }.average().toFloat(),
-                    shouldSuggestRetry = avgTotal < ScoringEngine.RETRY_THRESHOLD ||
-                        gradedRecords.any { it.result.invalidFlag != InvalidInputFlag.NONE },
-                )
-            }
-
-            val sentenceMetrics = if (card is SessionCard.SentenceCard && rowBounds.isNotEmpty()) {
-                ScoringEngine.scoreSentenceAggregate(rowBounds)
-            } else {
-                null
-            }
-
-            gradingEventSeq++
-            CardEvaluation(
-                records = gradedRecords,
-                summary = GradingSummary(
-                    eventId = gradingEventSeq,
-                    primaryResult = displayResult,
-                    guideScore = guideScore,
-                    fadeScore = fadeScore,
-                    slotResultsCount = gradedRecords.size,
-                    sentenceMetrics = sentenceMetrics,
-                    primaryTargetChar = primaryRecord.slot.targetChar,
-                    isLivePreview = isLivePreview,
-                ),
-                overlays = overlays,
-            )
         }
     }
 
-    private fun lastEvaluationIfCurrent(): CardEvaluation? =
-        if (lastEvaluationVersion == cardVersion) lastEvaluation else null
+    private fun buildFeedback(records: List<GradedSlotRecord>, card: SessionCard?): CardFeedback {
+        val independent = records.filter { EmaCalculator.shouldUpdateEma(it.slot.cellStage) }
+        val basis = independent.ifEmpty { records }
+        val rowBounds = if (card is SessionCard.SentenceCard) {
+            basis.filter { it.result.invalidFlag == InvalidInputFlag.NONE }
+                .groupBy({ it.slot.row }) { record ->
+                    PointResampler.computeBounds(
+                        PointResampler.resamplePolylines(
+                            StrokePointExtractor.extractNormalizedPolylines(record.strokes, record.slot.rect),
+                        ),
+                    )
+                }
+        } else {
+            emptyMap()
+        }
+        return CardFeedback(
+            score = independent.takeIf { it.isNotEmpty() }?.map { it.result.scoreTotal }?.average()?.toFloat(),
+            writtenCount = records.size,
+            primary = basis.minBy { it.result.scoreTotal }.result,
+            sentenceMetrics = rowBounds.takeIf { it.isNotEmpty() }?.let { ScoringEngine.scoreSentenceAggregate(it) },
+        )
+    }
 
     private fun clearNoticeOnly() {
         if (_uiState.value.noticeMessage != null) {
@@ -729,81 +764,79 @@ class PracticeSessionViewModel @Inject constructor(
         return grouped
     }
 
-    private fun recomputeSlots() {
-        if (canvasSize.width <= 0 || canvasSize.height <= 0) return
-        val w = canvasSize.width.toFloat()
-        val h = canvasSize.height.toFloat()
-        val gapPx = 16f * density
-        val rowGapPx = 22f * density
-        val sidePad = 24f * density
+    private fun pageMetrics(state: PracticeSessionUiState): PageMetrics? {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) return null
+        return PageMetrics(
+            style = state.preferences.practiceStyle,
+            width = canvasSize.width.toFloat(),
+            height = canvasSize.height.toFloat(),
+            cellSize = state.preferences.practiceCellSize.cellMm * pxPerMm,
+            density = density,
+        )
+    }
 
-        val newSlots = when (val card = _uiState.value.currentCard) {
-            is SessionCard.WarmupCard -> emptyList()
-            is SessionCard.SingleCharCard -> CellLayoutCalculator.computeSingleChar3Cell(
-                targetChar = card.targetChar.firstOrNull() ?: '가',
-                canvasWidth = w,
-                canvasHeight = h,
-                gapPx = gapPx,
-                horizontalPaddingPx = sidePad,
-            )
-            is SessionCard.WordCard -> CellLayoutCalculator.computeWordLayout(
-                word = card.word,
-                canvasWidth = w,
-                canvasHeight = h,
-                gapPx = gapPx * 0.75f,
-                horizontalPaddingPx = sidePad,
-            )
-            is SessionCard.SentenceCard -> CellLayoutCalculator.computeSentenceLayout(
-                sentence = card.text,
-                canvasWidth = w,
-                canvasHeight = h,
-                maxCols = 9,
-                rowGapPx = rowGapPx,
-                horizontalPaddingPx = sidePad,
-            )
-            null -> emptyList()
+    /**
+     * 현재 카드부터 한 장을 다시 배치한다. 스타일·크기·화면이 바뀌면 기존 획의 좌표가 맞지 않으므로
+     * 쓰던 글자는 저장하고, 아직 쓰지 않은 글자부터 새로 시작한다.
+     */
+    private fun relayout() {
+        val state = _uiState.value
+        val metrics = pageMetrics(state) ?: return
+        if (state.cards.isEmpty()) return
+        if (PracticePagePlanner.pageFrom(state.cards, state.cardIndex, metrics) == state.page) return
+
+        var startIndex = state.cardIndex
+        if (state.strokes.isNotEmpty()) {
+            liveScoreJob?.cancel()
+            savePageAsync(state)
+            startIndex = firstUnwrittenCard(state) ?: state.cardIndex
+            resetPageInk()
+            if (state.currentCard !is SessionCard.WarmupCard) {
+                _uiState.update {
+                    it.copy(
+                        noticeMessage = "쓰던 글자는 저장했어요. 바뀐 화면에서 이어 쓰세요.",
+                        noticeTone = SessionNoticeTone.INFO,
+                    )
+                }
+            }
         }
-        _uiState.update { it.copy(slots = newSlots) }
+        slotCache = emptyMap()
+        persistedSlotStrokes.clear()
+        val page = PracticePagePlanner.pageFrom(state.cards, startIndex, metrics)
+        _uiState.update { it.copy(cardIndex = startIndex, page = page) }
+        if (page.cardIndices != state.page?.cardIndices || state.glyphGuides.isEmpty()) {
+            state.selectedFont?.let { loadGuidesAndPrefetch(it) }
+        }
     }
 
     private fun loadGuidesAndPrefetch(font: FontProfileEntity) {
         val state = _uiState.value
-        val currentChars = charsOfCard(state.currentCard)
-        val nextChars = charsOfCard(state.cards.getOrNull(state.cardIndex + 1))
+        val currentChars = state.visibleCards.flatMap { charsOfCard(state.cards.getOrNull(it)) }.distinct()
+        val nextStart = state.visibleCards.last + 1
+        val nextChars = (nextStart until nextStart + PREFETCH_CARDS)
+            .flatMap { charsOfCard(state.cards.getOrNull(it)) }
+            .distinct()
 
-        viewModelScope.launch {
-            if (currentChars.isEmpty()) {
-                _uiState.update { it.copy(glyphGuides = emptyMap(), fallbackTypefaces = emptyMap(), hasFallbackGlyph = false) }
-                if (nextChars.isNotEmpty()) guideRepository.prefetch(font, nextChars)
-                return@launch
-            }
-            _uiState.update { it.copy(isLoadingGuide = true) }
-            val guides = HashMap<Char, GlyphGuideData>()
-            val typefaces = HashMap<Char, Typeface>()
-            var anyFallback = false
+        guideJob?.cancel()
+        guideJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingGuide = currentChars.isNotEmpty(), hasFallbackGlyph = false) }
             for (ch in currentChars) {
-                val resolvedTf = typefaceResolver.resolveForGlyph(font, ch)
-                typefaces[ch] = resolvedTf.typeface
-                val resolvedGuide = guideRepository.getGuide(font, ch)
-                guides[ch] = resolvedGuide.guide
-                if (resolvedGuide.isFallbackFont || resolvedTf.isFallback) anyFallback = true
+                val tf = typefaceResolver.resolveForGlyph(font, ch)
+                val guide = guideRepository.getGuide(font, ch)
+                _uiState.update {
+                    it.copy(
+                        glyphGuides = it.glyphGuides + (ch to guide.guide),
+                        fallbackTypefaces = it.fallbackTypefaces + (ch to tf.typeface),
+                        hasFallbackGlyph = it.hasFallbackGlyph || guide.isFallbackFont || tf.isFallback,
+                    )
+                }
             }
-            _uiState.update {
-                it.copy(
-                    glyphGuides = guides,
-                    fallbackTypefaces = typefaces,
-                    hasFallbackGlyph = anyFallback,
-                    isLoadingGuide = false,
-                )
-            }
-            if (nextChars.isNotEmpty()) guideRepository.prefetch(font, nextChars)
-            if (_uiState.value.strokes.isNotEmpty() && _uiState.value.currentCard !is SessionCard.WarmupCard) {
-                cardVersion++
-                cardPersisted = false
-                lastEvaluation = null
-                lastEvaluationVersion = -1L
+            _uiState.update { it.copy(isLoadingGuide = false) }
+            if (_uiState.value.strokes.isNotEmpty()) {
+                strokeVersion++
                 scheduleLiveScoring(QUICK_PREVIEW_DEBOUNCE_MS)
             }
+            if (nextChars.isNotEmpty()) guideRepository.prefetch(font, nextChars)
         }
     }
 
@@ -815,7 +848,7 @@ class PracticeSessionViewModel @Inject constructor(
     }
 
     private fun rebuildBrush(prefs: UserPreferences) {
-        currentBrushSizePx = prefs.brushSizeDp * density
+        currentBrushSizePx = prefs.penWidthMm * pxPerMm
         _currentBrush.value = PilsaBrushFactory.createBrush(
             brushSizePx = currentBrushSizePx,
             stabilizationRatio = prefs.stabilizationRatio,
@@ -823,14 +856,15 @@ class PracticeSessionViewModel @Inject constructor(
         )
     }
 
-    private data class CardEvaluation(
-        val records: List<GradedSlotRecord>,
-        val summary: GradingSummary,
-        val overlays: Map<Int, WeakOverlay>,
+    private data class CachedGrade(
+        val guide: GlyphGuideData,
+        val polylines: List<List<NormalizedPoint>>,
+        val record: GradedSlotRecord,
     )
 
     companion object {
-        private const val LIVE_PREVIEW_DEBOUNCE_MS = 350L
+        private const val PREFETCH_CARDS = 4
+        private const val LIVE_PREVIEW_DEBOUNCE_MS = 900L
         private const val QUICK_PREVIEW_DEBOUNCE_MS = 180L
     }
 }

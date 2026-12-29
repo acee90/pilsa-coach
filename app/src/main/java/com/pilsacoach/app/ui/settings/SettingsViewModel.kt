@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pilsacoach.app.core.database.PracticeCellSize
+import com.pilsacoach.app.core.database.PracticeStyle
 import com.pilsacoach.app.core.database.UserPreferencesRepository
 import com.pilsacoach.app.core.database.entities.FontProfileEntity
 import com.pilsacoach.app.core.font.FontImportResult
@@ -23,6 +25,9 @@ data class SettingsUiState(
     val userFonts: List<FontProfileEntity> = emptyList(),
     val dailyTargetMinutes: Int = com.pilsacoach.app.core.database.UserPreferences.DEFAULT_DAILY_MINUTES,
     val allowFingerTesting: Boolean = false,
+    val practiceStyle: PracticeStyle = PracticeStyle.WORKBOOK,
+    val practiceCellSize: PracticeCellSize = PracticeCellSize.MEDIUM,
+    val penWidthMm: Float = com.pilsacoach.app.core.database.UserPreferences.DEFAULT_PEN_WIDTH_MM,
     val statusMessage: String? = null,
     val isImporting: Boolean = false,
     val licenseText: String = "",
@@ -51,6 +56,9 @@ class SettingsViewModel @Inject constructor(
                     it.copy(
                         dailyTargetMinutes = prefs.dailyTargetMinutes,
                         allowFingerTesting = prefs.allowFingerTesting,
+                        practiceStyle = prefs.practiceStyle,
+                        practiceCellSize = prefs.practiceCellSize,
+                        penWidthMm = prefs.penWidthMm,
                     )
                 }
             }
@@ -88,6 +96,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.setDailyTargetMinutes(minutes)
         }
+    }
+
+    fun setPracticeStyle(style: PracticeStyle) {
+        viewModelScope.launch { preferencesRepository.setPracticeStyle(style) }
+    }
+
+    fun setPracticeCellSize(size: PracticeCellSize) {
+        viewModelScope.launch { preferencesRepository.setPracticeCellSize(size) }
+    }
+
+    fun setPenWidthMm(value: Float) {
+        viewModelScope.launch { preferencesRepository.setPenWidthMm(value) }
     }
 
     fun setAllowFingerTesting(allow: Boolean) {

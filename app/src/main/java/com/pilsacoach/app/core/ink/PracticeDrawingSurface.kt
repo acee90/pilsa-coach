@@ -20,15 +20,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke as ComposeStroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -58,6 +62,7 @@ import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.ScoreWarnText
 import com.pilsacoach.app.ui.theme.SurfaceElevated
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -96,31 +101,32 @@ fun PracticeDrawingSurface(
     weakOverlays: Map<Int, WeakOverlay> = emptyMap(),
     warmupPattern: WarmupPattern? = null,
     onFingerRejected: () -> Unit = {},
+    ruledRows: List<RuledRow> = emptyList(),
+    marginLineX: Float? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val textureStore = remember { TextureBitmapStore { null } }
     val renderer = remember(textureStore) { CanvasStrokeRenderer.create(textureStore) }
     val identityMatrix = remember { Matrix() }
 
-    // Wet → Dry 전환 시 1프레임 깜빡임 방지용 동기 Snapshot 버퍼
+    // 펜을 뗀 획이 확정 획(strokes)에 반영될 때까지 들고 있는 버퍼.
+    // InProgressStrokes는 콜백을 부른 바로 그 프레임에 쓰던 획을 숨기는데, 재구성은 다음 프레임에 일어난다.
+    // 그래서 이 값은 재구성을 거치지 않도록 Layer 1의 draw 단계에서 읽는다.
     var pendingStrokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
     SideEffect {
         if (pendingStrokes.isNotEmpty()) {
-            pendingStrokes = if (strokes.isEmpty()) {
-                emptyList()
-            } else {
-                pendingStrokes.filter { pending -> strokes.none { it === pending } }
-            }
+            // strokes가 아직 비어 있어도 버리지 않는다. 첫 획이 상태에 반영되기 전 한 프레임 사라지는 것을 막는다.
+            val remaining = pendingStrokes.filter { pending -> strokes.none { it === pending } }
+            if (remaining.size != pendingStrokes.size) pendingStrokes = remaining
         }
     }
-    val strokesToDraw = remember(strokes, pendingStrokes) {
-        if (pendingStrokes.isEmpty()) {
-            strokes
-        } else {
-            strokes + pendingStrokes.filter { pending -> strokes.none { it === pending } }
+    LaunchedEffect(pendingStrokes) {
+        // 반영 직후 지워져 strokes에 나타나지 않은 획이 화면에 남지 않도록 정리한다.
+        if (pendingStrokes.isNotEmpty()) {
+            delay(PENDING_STROKE_TIMEOUT_MS)
+            pendingStrokes = emptyList()
         }
     }
-
     // ②번 칸(FADE) 페이드 애니메이션 알파 배수 (1f -> 0.06f / guideOpacity)
     val fadeFactor = remember { Animatable(1f) }
     val isFadeActive = slots.any { it.cellStage == CellStage.FADE && it.index in fadedSlotIndices }
@@ -157,82 +163,115 @@ fun PracticeDrawingSurface(
             val guideColor = InkNavy
 
             if (warmupPattern != null) {
+                // 긴 캔버스에서는 같은 연습을 여러 단으로 반복해 한 획이 지나치게 길어지지 않게 한다.
+                val bands = (size.height / (WARMUP_BAND_HEIGHT_DP * density)).toInt().coerceAtLeast(1)
+                val bandHeight = size.height / bands
                 val padX = size.width * 0.12f
-                val padY = size.height * 0.18f
+                val padY = bandHeight * 0.18f
                 val w = size.width - padX * 2f
-                val h = size.height - padY * 2f
+                val h = bandHeight - padY * 2f
                 val strokeColor = guideColor.copy(alpha = guideOpacity.coerceIn(0.25f, 0.65f))
                 val dotColor = InkNavy.copy(alpha = 0.72f)
                 val wDash = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
 
-                when (warmupPattern) {
-                    WarmupPattern.HORIZONTAL_LINES -> {
-                        for (i in 0..2) {
-                            val y = padY + h * (i / 2f)
-                            drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(padX, y))
-                            drawLine(
-                                color = strokeColor,
-                                start = Offset(padX, y),
-                                end = Offset(padX + w, y),
-                                strokeWidth = brushSizePx,
-                                cap = StrokeCap.Round,
-                                pathEffect = wDash,
-                            )
-                        }
-                    }
-                    WarmupPattern.VERTICAL_LINES -> {
-                        for (i in 0..3) {
-                            val x = padX + w * (i / 3f)
-                            drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(x, padY))
-                            drawLine(
-                                color = strokeColor,
-                                start = Offset(x, padY),
-                                end = Offset(x, padY + h),
-                                strokeWidth = brushSizePx,
-                                cap = StrokeCap.Round,
-                                pathEffect = wDash,
-                            )
-                        }
-                    }
-                    WarmupPattern.DIAGONAL_LINES -> {
-                        for (i in 0..2) {
-                            val xStart = padX + w * (i / 3f)
-                            val xEnd = xStart + w * 0.30f
-                            drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(xStart, padY))
-                            drawLine(
-                                color = strokeColor,
-                                start = Offset(xStart, padY),
-                                end = Offset(xEnd, padY + h),
-                                strokeWidth = brushSizePx,
-                                cap = StrokeCap.Round,
-                                pathEffect = wDash,
-                            )
-                        }
-                    }
-                    WarmupPattern.CIRCLES -> {
-                        val radius = min(w / 7.5f, h * 0.44f)
-                        val cy = padY + h * 0.5f
-                        for (i in 0..2) {
-                            val cx = padX + w * ((i + 0.5f) / 3f)
-                            drawCircle(
-                                color = strokeColor,
-                                radius = radius,
-                                center = Offset(cx, cy),
-                                style = ComposeStroke(
-                                    width = brushSizePx,
-                                    cap = StrokeCap.Round,
-                                    pathEffect = wDash,
-                                ),
-                            )
-                            drawCircle(
-                                color = dotColor,
-                                radius = brushSizePx * 0.7f,
-                                center = Offset(cx, cy - radius),
-                            )
+                repeat(bands) { band ->
+                    translate(top = band * bandHeight) {
+                        when (warmupPattern) {
+                            WarmupPattern.HORIZONTAL_LINES -> {
+                                for (i in 0..2) {
+                                    val y = padY + h * (i / 2f)
+                                    drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(padX, y))
+                                    drawLine(
+                                        color = strokeColor,
+                                        start = Offset(padX, y),
+                                        end = Offset(padX + w, y),
+                                        strokeWidth = brushSizePx,
+                                        cap = StrokeCap.Round,
+                                        pathEffect = wDash,
+                                    )
+                                }
+                            }
+                            WarmupPattern.VERTICAL_LINES -> {
+                                for (i in 0..3) {
+                                    val x = padX + w * (i / 3f)
+                                    drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(x, padY))
+                                    drawLine(
+                                        color = strokeColor,
+                                        start = Offset(x, padY),
+                                        end = Offset(x, padY + h),
+                                        strokeWidth = brushSizePx,
+                                        cap = StrokeCap.Round,
+                                        pathEffect = wDash,
+                                    )
+                                }
+                            }
+                            WarmupPattern.DIAGONAL_LINES -> {
+                                for (i in 0..2) {
+                                    val xStart = padX + w * (i / 3f)
+                                    val xEnd = xStart + w * 0.30f
+                                    drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(xStart, padY))
+                                    drawLine(
+                                        color = strokeColor,
+                                        start = Offset(xStart, padY),
+                                        end = Offset(xEnd, padY + h),
+                                        strokeWidth = brushSizePx,
+                                        cap = StrokeCap.Round,
+                                        pathEffect = wDash,
+                                    )
+                                }
+                            }
+                            WarmupPattern.CIRCLES -> {
+                                val radius = min(w / 7.5f, h * 0.44f)
+                                val cy = padY + h * 0.5f
+                                for (i in 0..2) {
+                                    val cx = padX + w * ((i + 0.5f) / 3f)
+                                    drawCircle(
+                                        color = strokeColor,
+                                        radius = radius,
+                                        center = Offset(cx, cy),
+                                        style = ComposeStroke(
+                                            width = brushSizePx,
+                                            cap = StrokeCap.Round,
+                                            pathEffect = wDash,
+                                        ),
+                                    )
+                                    drawCircle(
+                                        color = dotColor,
+                                        radius = brushSizePx * 0.7f,
+                                        center = Offset(cx, cy - radius),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
                 return@Canvas
+            }
+
+            marginLineX?.let { x ->
+                drawLine(
+                    color = ScoreWarn.copy(alpha = 0.45f),
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 1.5f * density,
+                )
+            }
+            ruledRows.forEach { row ->
+                val r = row.lineRect
+                val baseLineY = r.top + r.height * 0.86f
+                drawLine(lineColor, Offset(r.left, r.centerY), Offset(r.right, r.centerY), 1.2f, pathEffect = dash)
+                drawLine(GuideMuted.copy(alpha = 0.55f), Offset(r.left, baseLineY), Offset(r.right, baseLineY), 1.8f)
+                if (row.cols > 0) {
+                    for (c in 0..row.cols) {
+                        val x = row.startX + c * row.cellSize
+                        drawLine(
+                            GuideMuted.copy(alpha = 0.32f),
+                            Offset(x, baseLineY - 3f * density),
+                            Offset(x, baseLineY + 3f * density),
+                            1.2f,
+                        )
+                    }
+                }
             }
 
             // 문장 모드일 때는 행 단위 베이스라인·중심선·미세 간격 눈금만 표시
@@ -289,7 +328,7 @@ fun PracticeDrawingSurface(
                 val topLeft = Offset(r.left, r.top)
                 val rectSize = Size(r.width, r.height)
 
-                if (!isSentenceMode) {
+                if (!isSentenceMode && !slot.isRuled) {
                     drawRect(
                         color = outerBorderColor,
                         topLeft = topLeft,
@@ -337,12 +376,13 @@ fun PracticeDrawingSurface(
                 }
 
                 // ③번 빈 칸(BLANK) 또는 공백 슬롯에는 가이드 글자를 그리지 않는다.
-                if (!slot.isWritable || slot.cellStage == CellStage.BLANK) return@forEach
+                if (!slot.isWritable || slot.guideAlpha <= 0f) return@forEach
 
-                val effectiveAlpha = if (slot.cellStage == CellStage.FADE) {
-                    (guideOpacity * fadeFactor.value).coerceIn(0f, 1f)
+                val slotOpacity = guideOpacity * slot.guideAlpha
+                val effectiveAlpha = if (slot.cellStage == CellStage.FADE && slot.index in fadedSlotIndices) {
+                    (slotOpacity * fadeFactor.value).coerceIn(0f, 1f)
                 } else {
-                    guideOpacity
+                    slotOpacity
                 }
                 if (effectiveAlpha <= 0.005f) return@forEach
 
@@ -380,28 +420,7 @@ fun PracticeDrawingSurface(
                     GuideMode.ORIGINAL_FAINT -> {
                         val tf = fallbackTypefaces[slot.targetChar]
                         if (tf != null) {
-                            drawIntoCanvas { canvas ->
-                                val native = canvas.nativeCanvas
-                                val text = slot.targetChar.toString()
-                                val usable = min(r.width, r.height) * 0.76f
-                                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                    typeface = tf
-                                    color = guideColor.copy(alpha = effectiveAlpha).toArgb()
-                                    textAlign = Paint.Align.LEFT
-                                }
-                                val bounds = android.graphics.Rect()
-                                paint.textSize = usable
-                                paint.getTextBounds(text, 0, text.length, bounds)
-                                val scale = min(
-                                    usable / bounds.width().coerceAtLeast(1),
-                                    usable / bounds.height().coerceAtLeast(1),
-                                )
-                                paint.textSize = usable * scale
-                                paint.getTextBounds(text, 0, text.length, bounds)
-                                val dx = r.left + (r.width - bounds.width()) * 0.5f - bounds.left
-                                val dy = r.top + (r.height - bounds.height()) * 0.5f - bounds.top
-                                native.drawText(text, dx, dy, paint)
-                            }
+                            drawFontGlyph(slot.targetChar, tf, r, guideColor.copy(alpha = effectiveAlpha))
                         }
                     }
                 }
@@ -411,7 +430,7 @@ fun PracticeDrawingSurface(
         // Layer 1: Dry Ink (확정 획 + 동일 프레임 pending 버퍼)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val nativeCanvas = drawContext.canvas.nativeCanvas
-            strokesToDraw.fastForEach { stroke ->
+            val drawStroke = { stroke: Stroke ->
                 nativeCanvas.withSave {
                     renderer.draw(
                         canvas = this,
@@ -420,147 +439,18 @@ fun PracticeDrawingSurface(
                     )
                 }
             }
+            strokes.fastForEach(drawStroke)
+            pendingStrokes.fastForEach { pending ->
+                if (strokes.none { it === pending }) drawStroke(pending)
+            }
         }
 
         // Layer 1.5: 최약 지표 시각적 하이라이트 오버레이 (ScoreWarn 앰버 톤)
         if (weakOverlays.isNotEmpty()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                 weakOverlays.forEach { (slotIndex, overlay) ->
                     val slot = slots.firstOrNull { it.index == slotIndex } ?: return@forEach
-                    val r = slot.rect
-                    when (overlay) {
-                        is WeakOverlay.ZoneHighlightRect -> {
-                            val zr = overlay.rect
-                            val left = r.left + zr.left * r.width
-                            val top = r.top + zr.top * r.height
-                            val w = zr.width * r.width
-                            val h = zr.height * r.height
-                            drawRect(
-                                color = ScoreWarn.copy(alpha = 0.18f),
-                                topLeft = Offset(left, top),
-                                size = Size(w, h),
-                            )
-                            drawRect(
-                                color = ScoreWarn.copy(alpha = 0.72f),
-                                topLeft = Offset(left, top),
-                                size = Size(w, h),
-                                style = ComposeStroke(width = 3f, pathEffect = dash),
-                            )
-                            if (overlay.label.isNotBlank()) {
-                                drawIntoCanvas { canvas ->
-                                    val native = canvas.nativeCanvas
-                                    val scaledTextSize = (11.5f * fontScale * density).coerceIn(11f * density, 16f * density)
-                                    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                        color = ScoreWarnText.toArgb()
-                                        textSize = scaledTextSize
-                                        isFakeBoldText = true
-                                    }
-                                    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                        color = SurfaceElevated.copy(alpha = 0.94f).toArgb()
-                                    }
-                                    val padH = 6f * density
-                                    val padV = 3f * density
-                                    val cornerR = 4f * density
-                                    val tw = textPaint.measureText(overlay.label)
-                                    val fm = textPaint.fontMetrics
-                                    val th = fm.descent - fm.ascent
-                                    val pillLeft = left.coerceIn(r.left, (r.right - tw - padH * 2f).coerceAtLeast(r.left))
-                                    val pillTop = (top - th - padV * 2f - 4f * density).coerceAtLeast(r.top + 2f * density)
-                                    val pillRect = RectF(
-                                        pillLeft,
-                                        pillTop,
-                                        pillLeft + tw + padH * 2f,
-                                        pillTop + th + padV * 2f,
-                                    )
-                                    native.drawRoundRect(pillRect, cornerR, cornerR, bgPaint)
-                                    native.drawText(
-                                        overlay.label,
-                                        pillLeft + padH,
-                                        pillTop + padV - fm.ascent,
-                                        textPaint,
-                                    )
-                                }
-                            }
-                        }
-                        is WeakOverlay.CentroidArrow -> {
-                            val from = Offset(
-                                r.left + overlay.from.x * r.width,
-                                r.top + overlay.from.y * r.height,
-                            )
-                            val to = Offset(
-                                r.left + overlay.to.x * r.width,
-                                r.top + overlay.to.y * r.height,
-                            )
-                            drawCircle(color = ScoreWarn, radius = 6f, center = from)
-                            drawCircle(
-                                color = InkNavy,
-                                radius = 7f,
-                                center = to,
-                                style = ComposeStroke(width = 2.5f),
-                            )
-                            drawLine(
-                                color = ScoreWarn,
-                                start = from,
-                                end = to,
-                                strokeWidth = 3.5f,
-                                pathEffect = dash,
-                                cap = StrokeCap.Round,
-                            )
-                        }
-                        is WeakOverlay.BoundsComparison -> {
-                            val ref = overlay.refRect
-                            val usr = overlay.userRect
-                            drawRect(
-                                color = InkNavy.copy(alpha = 0.65f),
-                                topLeft = Offset(r.left + ref.left * r.width, r.top + ref.top * r.height),
-                                size = Size(ref.width * r.width, ref.height * r.height),
-                                style = ComposeStroke(width = 2.5f, pathEffect = dash),
-                            )
-                            drawRect(
-                                color = ScoreWarn.copy(alpha = 0.85f),
-                                topLeft = Offset(r.left + usr.left * r.width, r.top + usr.top * r.height),
-                                size = Size(usr.width * r.width, usr.height * r.height),
-                                style = ComposeStroke(width = 3f),
-                            )
-                        }
-                        is WeakOverlay.ShapeMismatchPoints -> {
-                            overlay.points.forEach { pt ->
-                                drawCircle(
-                                    color = ScoreWarn.copy(alpha = 0.62f),
-                                    radius = 5.5f,
-                                    center = Offset(
-                                        r.left + pt.x * r.width,
-                                        r.top + pt.y * r.height,
-                                    ),
-                                )
-                            }
-                        }
-                        is WeakOverlay.TiltAxisLine -> {
-                            val center = Offset(
-                                r.left + overlay.center.x * r.width,
-                                r.top + overlay.center.y * r.height,
-                            )
-                            val halfLen = min(r.width, r.height) * 0.38f
-                            val rad = Math.toRadians(overlay.angleDegrees.toDouble())
-                            val dx = (cos(rad) * halfLen).toFloat()
-                            val dy = (sin(rad) * halfLen).toFloat()
-                            drawLine(
-                                color = InkNavy.copy(alpha = 0.45f),
-                                start = Offset(center.x - halfLen, center.y),
-                                end = Offset(center.x + halfLen, center.y),
-                                strokeWidth = 2f,
-                                pathEffect = dash,
-                            )
-                            drawLine(
-                                color = ScoreWarn.copy(alpha = 0.85f),
-                                start = Offset(center.x - dx, center.y - dy),
-                                end = Offset(center.x + dx, center.y + dy),
-                                strokeWidth = 3.5f,
-                                cap = StrokeCap.Round,
-                            )
-                        }
-                    }
+                    drawWeakOverlay(overlay, slot.rect, showLabel = true)
                 }
             }
         }
@@ -597,6 +487,8 @@ fun PracticeDrawingSurface(
                 },
                 onStrokesFinished = { newStrokes ->
                     pendingStrokes = pendingStrokes + newStrokes
+                    // 상태 변경 알림은 보통 다음 프레임에 전달된다. 지금 전달해 이번 프레임에 Layer 1을 다시 그리게 한다.
+                    Snapshot.sendApplyNotifications()
                     currentOnStrokesFinished(newStrokes)
                 },
                 textureBitmapStore = textureStore,
@@ -659,6 +551,169 @@ fun PracticeDrawingSurface(
                             }
                         }
                     },
+            )
+        }
+    }
+}
+
+private const val PENDING_STROKE_TIMEOUT_MS = 400L
+private const val WARMUP_BAND_HEIGHT_DP = 240f
+
+/** 글자 한 개를 [r] 안에 실제 폰트 모양으로 꽉 차게 가운데 그린다. */
+internal fun DrawScope.drawFontGlyph(char: Char, tf: Typeface, r: CellRect, color: Color) {
+    val text = char.toString()
+    val usable = min(r.width, r.height) * 0.76f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = tf
+        this.color = color.toArgb()
+        textAlign = Paint.Align.LEFT
+    }
+    val bounds = android.graphics.Rect()
+    paint.textSize = usable
+    paint.getTextBounds(text, 0, text.length, bounds)
+    val scale = min(
+        usable / bounds.width().coerceAtLeast(1),
+        usable / bounds.height().coerceAtLeast(1),
+    )
+    paint.textSize = usable * scale
+    paint.getTextBounds(text, 0, text.length, bounds)
+    val dx = r.left + (r.width - bounds.width()) * 0.5f - bounds.left
+    val dy = r.top + (r.height - bounds.height()) * 0.5f - bounds.top
+    drawIntoCanvas { it.nativeCanvas.drawText(text, dx, dy, paint) }
+}
+
+/** 가장 약한 지표를 [r] 칸 좌표계에 겹쳐 그린다. */
+internal fun DrawScope.drawWeakOverlay(overlay: WeakOverlay, r: CellRect, showLabel: Boolean) {
+    val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+    when (overlay) {
+        is WeakOverlay.ZoneHighlightRect -> {
+            val zr = overlay.rect
+            val left = r.left + zr.left * r.width
+            val top = r.top + zr.top * r.height
+            val w = zr.width * r.width
+            val h = zr.height * r.height
+            drawRect(
+                color = ScoreWarn.copy(alpha = 0.18f),
+                topLeft = Offset(left, top),
+                size = Size(w, h),
+            )
+            drawRect(
+                color = ScoreWarn.copy(alpha = 0.72f),
+                topLeft = Offset(left, top),
+                size = Size(w, h),
+                style = ComposeStroke(width = 3f, pathEffect = dash),
+            )
+            if (showLabel && overlay.label.isNotBlank()) {
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    val scaledTextSize = (11.5f * fontScale * density).coerceIn(11f * density, 16f * density)
+                    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = ScoreWarnText.toArgb()
+                        textSize = scaledTextSize
+                        isFakeBoldText = true
+                    }
+                    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = SurfaceElevated.copy(alpha = 0.94f).toArgb()
+                    }
+                    val padH = 6f * density
+                    val padV = 3f * density
+                    val cornerR = 4f * density
+                    val tw = textPaint.measureText(overlay.label)
+                    val fm = textPaint.fontMetrics
+                    val th = fm.descent - fm.ascent
+                    val pillLeft = left.coerceIn(r.left, (r.right - tw - padH * 2f).coerceAtLeast(r.left))
+                    val pillTop = (top - th - padV * 2f - 4f * density).coerceAtLeast(r.top + 2f * density)
+                    val pillRect = RectF(
+                        pillLeft,
+                        pillTop,
+                        pillLeft + tw + padH * 2f,
+                        pillTop + th + padV * 2f,
+                    )
+                    native.drawRoundRect(pillRect, cornerR, cornerR, bgPaint)
+                    native.drawText(
+                        overlay.label,
+                        pillLeft + padH,
+                        pillTop + padV - fm.ascent,
+                        textPaint,
+                    )
+                }
+            }
+        }
+        is WeakOverlay.CentroidArrow -> {
+            val from = Offset(
+                r.left + overlay.from.x * r.width,
+                r.top + overlay.from.y * r.height,
+            )
+            val to = Offset(
+                r.left + overlay.to.x * r.width,
+                r.top + overlay.to.y * r.height,
+            )
+            drawCircle(color = ScoreWarn, radius = 6f, center = from)
+            drawCircle(
+                color = InkNavy,
+                radius = 7f,
+                center = to,
+                style = ComposeStroke(width = 2.5f),
+            )
+            drawLine(
+                color = ScoreWarn,
+                start = from,
+                end = to,
+                strokeWidth = 3.5f,
+                pathEffect = dash,
+                cap = StrokeCap.Round,
+            )
+        }
+        is WeakOverlay.BoundsComparison -> {
+            val ref = overlay.refRect
+            val usr = overlay.userRect
+            drawRect(
+                color = InkNavy.copy(alpha = 0.65f),
+                topLeft = Offset(r.left + ref.left * r.width, r.top + ref.top * r.height),
+                size = Size(ref.width * r.width, ref.height * r.height),
+                style = ComposeStroke(width = 2.5f, pathEffect = dash),
+            )
+            drawRect(
+                color = ScoreWarn.copy(alpha = 0.85f),
+                topLeft = Offset(r.left + usr.left * r.width, r.top + usr.top * r.height),
+                size = Size(usr.width * r.width, usr.height * r.height),
+                style = ComposeStroke(width = 3f),
+            )
+        }
+        is WeakOverlay.ShapeMismatchPoints -> {
+            overlay.points.forEach { pt ->
+                drawCircle(
+                    color = ScoreWarn.copy(alpha = 0.62f),
+                    radius = 5.5f,
+                    center = Offset(
+                        r.left + pt.x * r.width,
+                        r.top + pt.y * r.height,
+                    ),
+                )
+            }
+        }
+        is WeakOverlay.TiltAxisLine -> {
+            val center = Offset(
+                r.left + overlay.center.x * r.width,
+                r.top + overlay.center.y * r.height,
+            )
+            val halfLen = min(r.width, r.height) * 0.38f
+            val rad = Math.toRadians(overlay.angleDegrees.toDouble())
+            val dx = (cos(rad) * halfLen).toFloat()
+            val dy = (sin(rad) * halfLen).toFloat()
+            drawLine(
+                color = InkNavy.copy(alpha = 0.45f),
+                start = Offset(center.x - halfLen, center.y),
+                end = Offset(center.x + halfLen, center.y),
+                strokeWidth = 2f,
+                pathEffect = dash,
+            )
+            drawLine(
+                color = ScoreWarn.copy(alpha = 0.85f),
+                start = Offset(center.x - dx, center.y - dy),
+                end = Offset(center.x + dx, center.y + dy),
+                strokeWidth = 3.5f,
+                cap = StrokeCap.Round,
             )
         }
     }
