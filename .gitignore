@@ -39,7 +39,11 @@ desktop.ini
 ehthumbs.db
 
 # Node / Misc scratch
+node_modules/
 .env
 .env.*
 *.tmp
 *.bak
+
+# Local tool consent
+.impeccable/config.local.json
