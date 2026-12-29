@@ -1,0 +1,174 @@
+name: Pre-release Debug APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그 (비워두면 v0.1.0-dev-YYYYMMDD-SHA 자동 생성)"
+        required: false
+        type: string
+        default: ""
+      title:
+        description: "릴리스 제목 (비워두면 자동 생성)"
+        required: false
+        type: string
+        default: ""
+      prerelease:
+        description: "Pre-release로 표시"
+        required: false
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prerelease-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android SDK 35 and build-tools 35.0.0
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "ANDROID_HOME / ANDROID_SDK_ROOT is not set." >&2
+            exit 1
+          fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT or PATH." >&2
+            exit 1
+          fi
+          if [ ! -d "$SDK_ROOT/platforms/android-35" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          else
+            echo "Android SDK 35 and build-tools 35.0.0 already installed."
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests and build debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Prepare release metadata and APK asset
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          SHORT_SHA="${SHA:0:7}"
+          DATE_STR="$(date -u +%Y%m%d)"
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            TAG="$REF_NAME"
+            IS_PRERELEASE="true"
+          else
+            if [ -n "$INPUT_TAG" ]; then
+              TAG="$INPUT_TAG"
+            else
+              TAG="v0.1.0-dev-${DATE_STR}-${SHORT_SHA}"
+            fi
+            if [ "$INPUT_PRERELEASE" = "false" ]; then
+              IS_PRERELEASE="false"
+            else
+              IS_PRERELEASE="true"
+            fi
+          fi
+
+          if [ -n "$INPUT_TITLE" ]; then
+            TITLE="$INPUT_TITLE"
+          else
+            TITLE="필사코치 ${TAG} (Debug APK)"
+          fi
+
+          SAFE_TAG="$(printf '%s' "$TAG" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"
+          APK_NAME="pilsa-coach-${SAFE_TAG}-debug.apk"
+
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/${APK_NAME}"
+
+          cat > dist/release-notes.md <<EOF
+          필사코치(Pilsa Coach) 실기기 테스트용 디버그 빌드입니다. (기준 커밋: \`${SHORT_SHA}\`)
+
+          ### 설치 안내
+          - **대상 기기**: Android 10 이상 (\`minSdk 29\`), 세로 화면 전용(갤럭시 탭 + S펜 최적화)
+          - 태블릿 브라우저에서 첨부된 \`${APK_NAME}\`를 내려받아 실행한 뒤 **출처를 알 수 없는 앱 설치 허용**을 켜고 설치해 주세요.
+          - 디버그 서명 APK이므로 Play Protect 경고가 표시되면 **무시하고 설치**를 선택하면 됩니다.
+
+          ### 입력 안내
+          - 기본값은 **S펜 전용(팜 리젝션)**이며, S펜 측면 버튼을 누른 채 문지르면 획 지우기가 동작합니다.
+          - S펜이 없는 기기에서 테스트할 경우 앱 내 **설정 → 손가락 필기 허용 (개발/테스트용)**을 켜 주세요.
+
+          ### 검증
+          - \`./gradlew testDebugUnitTest assembleDebug --no-daemon\` 통과
+          EOF
+
+          {
+            echo "tag=${TAG}"
+            echo "title=${TITLE}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "apk_name=${APK_NAME}"
+            echo "apk_path=dist/${APK_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.apk_name }}
+          path: ${{ steps.meta.outputs.apk_path }}
+          retention-days: 14
+
+      - name: Publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TITLE: ${{ steps.meta.outputs.title }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+          APK_PATH: ${{ steps.meta.outputs.apk_path }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh release view "$TAG" -R "$REPO" > /dev/null 2>&1; then
+            echo "Release $TAG already exists. Uploading/overwriting APK asset..."
+            gh release upload "$TAG" "$APK_PATH" -R "$REPO" --clobber
+          else
+            ARGS=(
+              release create "$TAG" "$APK_PATH"
+              -R "$REPO"
+              --target "$SHA"
+              --title "$TITLE"
+              --notes-file dist/release-notes.md
+            )
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+            gh "${ARGS[@]}"
+          fi
