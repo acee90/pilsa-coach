@@ -25,6 +25,8 @@ android {
         val debugTelemetryUrl = (project.findProperty("pilsaDebugTelemetryUrl") as String?)
             ?: "https://pilsa-debug-telemetry-9807603681.asia-east1.run.app/api/v1/attempts"
         debug {
+            // 서명 키가 다른 기존 설치본과 충돌하지 않도록 디버그 빌드는 별도 앱으로 설치한다.
+            applicationIdSuffix = ".debug"
             buildConfigField("String", "DEBUG_TELEMETRY_URL", "\"$debugTelemetryUrl\"")
         }
         release {
