@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  */
 object ScoringEngine {
 
-    const val RETRY_THRESHOLD = 65f
+    const val RETRY_THRESHOLD = 70f
 
     private const val WEIGHT_ALIGN = 0.20f
     private const val WEIGHT_SIZE = 0.15f
@@ -32,12 +32,15 @@ object ScoringEngine {
     private const val WEIGHT_ZONE = 0.25f
     private const val WEIGHT_TILT = 0.10f
 
-    private const val MIN_INK_RATIO = 0.35f
-    private const val MAX_INK_RATIO = 2.50f
-    private const val SHORT_SIMILARITY_CAP = 35f
-    private const val SHORT_TOTAL_CAP = 45f
-    private const val DENSE_SIMILARITY_CAP = 40f
-    private const val DENSE_TOTAL_CAP = 50f
+    private const val MIN_INK_RATIO = 0.50f
+    private const val MAX_INK_RATIO = 2.00f
+    private const val SHORT_SIMILARITY_CAP = 30f
+    private const val SHORT_TOTAL_CAP = 40f
+    private const val DENSE_SIMILARITY_CAP = 35f
+    private const val DENSE_TOTAL_CAP = 45f
+
+    private const val WEAK_METRIC_PENALTY_THRESHOLD = 70f
+    private const val WEAK_METRIC_PENALTY_FACTOR = 0.25f
 
     fun scoreCharacter(
         targetChar: Char,
@@ -97,7 +100,7 @@ object ScoringEngine {
         } else {
             centroidError
         }
-        val scoreAlignment = softScore(alignError, freeMargin = 0.03f, scale = 0.22f)
+        val scoreAlignment = softScore(alignError, freeMargin = 0.015f, scale = 0.11f)
 
         // 2. Size & Proportion (크기 일관성)
         val refW = max(0.05f, refBounds.width)
@@ -106,12 +109,12 @@ object ScoringEngine {
         val userH = max(0.02f, userBounds.height)
         val sizeRelError = (abs(userW - refW) / refW + abs(userH - refH) / refH) * 0.5f
         val aspectError = abs(ln((userW / userH) / (refW / refH)))
-        val scoreSize = softScore(sizeRelError * 0.7f + aspectError * 0.3f, freeMargin = 0.08f, scale = 0.45f)
+        val scoreSize = softScore(sizeRelError * 0.7f + aspectError * 0.3f, freeMargin = 0.04f, scale = 0.24f)
 
-        // 3. Shape Similarity (중심/스케일 약보정 + 양방향 Chamfer 거리)
+        // 3. Shape Similarity (중심/스케일 약보정 + 양방향 Chamfer + 상위 20% 꼬리 오차 반영)
         val refDiag = max(0.05f, hypot(refW, refH))
         val userDiag = max(0.05f, hypot(userW, userH))
-        val clampedScale = (refDiag / userDiag).coerceIn(0.80f, 1.25f)
+        val clampedScale = (refDiag / userDiag).coerceIn(0.90f, 1.12f)
         val userCenter = NormalizedPoint(userBounds.centerX, userBounds.centerY)
         val refCenter = NormalizedPoint(refBounds.centerX, refBounds.centerY)
         val alignedUser = userPoints.map { pt ->
@@ -121,7 +124,8 @@ object ScoringEngine {
             )
         }
 
-        val meanUserToRef = alignedUser.map { guide.sampleDistance(it.x, it.y) }.average().toFloat()
+        val userToRefDists = alignedUser.map { guide.sampleDistance(it.x, it.y) }
+        val effectiveUserToRef = blendedMeanAndTail(userToRefDists)
         val refToUserDists = refPoints.map { rp ->
             var best = Float.POSITIVE_INFINITY
             for (up in alignedUser) {
@@ -130,23 +134,19 @@ object ScoringEngine {
             }
             rp to best
         }
-        val meanRefToUser = if (refToUserDists.isEmpty()) {
-            0f
-        } else {
-            refToUserDists.map { it.second }.average().toFloat()
-        }
-        val bidirectionalChamfer = (meanUserToRef + meanRefToUser) * 0.5f
-        var scoreSimilarity = softScore(bidirectionalChamfer, freeMargin = 0.025f, scale = 0.14f)
+        val effectiveRefToUser = blendedMeanAndTail(refToUserDists.map { it.second })
+        val bidirectionalChamfer = (effectiveUserToRef + effectiveRefToUser) * 0.5f
+        var scoreSimilarity = softScore(bidirectionalChamfer, freeMargin = 0.012f, scale = 0.075f)
 
         val mismatchPoints = refToUserDists
             .sortedByDescending { it.second }
             .take(max(3, (refToUserDists.size * 0.2f).toInt()))
-            .filter { it.second > 0.03f }
+            .filter { it.second > 0.02f }
             .map { it.first }
 
         // 4. Zone Balance (S1~S6 Reference-Relative Zone Balance)
         val zoneEval = ZonePartitioner.evaluate(syllable?.structureType, refPoints, userPoints)
-        val scoreZoneBalance = softScore(zoneEval.l1Error, freeMargin = 0.06f, scale = 0.36f)
+        val scoreZoneBalance = softScore(zoneEval.l1Error, freeMargin = 0.03f, scale = 0.19f)
 
         // 5. Tilt Stability (수평·수직 기준축 대비 기울어짐 편차)
         val (scoreTilt, dominantTiltDeg) = computeTiltStability(userPolylines)
@@ -164,6 +164,12 @@ object ScoringEngine {
                 WEIGHT_SHAPE * scoreSimilarity +
                 WEIGHT_ZONE * scoreZoneBalance +
                 WEIGHT_TILT * scoreTilt
+
+        // 단일 지표가 크게 무너진 경우 평균으로 희석되지 않도록 페널티 적용
+        val minMetricScore = minOf(scoreAlignment, scoreSize, scoreSimilarity, scoreZoneBalance, scoreTilt)
+        if (minMetricScore < WEAK_METRIC_PENALTY_THRESHOLD) {
+            scoreTotal -= (WEAK_METRIC_PENALTY_THRESHOLD - minMetricScore) * WEAK_METRIC_PENALTY_FACTOR
+        }
 
         scoreTotal = when (invalidFlag) {
             InvalidInputFlag.TOO_SHORT -> min(scoreTotal, SHORT_TOTAL_CAP)
@@ -239,7 +245,7 @@ object ScoringEngine {
             100f
         } else {
             val avgStd = baselineStdDevs.average().toFloat()
-            softScore(avgStd, freeMargin = 0.02f, scale = 0.14f)
+            softScore(avgStd, freeMargin = 0.01f, scale = 0.08f)
         }
 
         val sizeConsistencyScore = if (heights.size < 2) {
@@ -248,7 +254,7 @@ object ScoringEngine {
             val meanH = heights.average().toFloat().coerceAtLeast(1e-4f)
             val stdH = sqrt(heights.map { (it - meanH).let { d -> d * d } }.average().toFloat())
             val cv = stdH / meanH
-            softScore(cv, freeMargin = 0.06f, scale = 0.30f)
+            softScore(cv, freeMargin = 0.03f, scale = 0.17f)
         }
 
         return SentenceAggregateMetrics(
@@ -299,8 +305,16 @@ object ScoringEngine {
         if (weightSum <= 0f) return 90f to 0f
         val meanAbsDeg = absDevSum / weightSum
         val meanSignedDeg = signedSum / weightSum
-        val score = softScore(meanAbsDeg, freeMargin = 2.0f, scale = 12.0f)
+        val score = softScore(meanAbsDeg, freeMargin = 1.0f, scale = 6.5f)
         return score to meanSignedDeg
+    }
+
+    private fun blendedMeanAndTail(distances: List<Float>): Float {
+        if (distances.isEmpty()) return 0f
+        val mean = distances.average().toFloat()
+        val tailCount = max(1, (distances.size * 0.2f).toInt())
+        val tailMean = distances.sortedDescending().take(tailCount).average().toFloat()
+        return mean * 0.65f + tailMean * 0.35f
     }
 
     internal fun softScore(

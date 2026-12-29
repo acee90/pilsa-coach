@@ -4,12 +4,12 @@ import com.pilsacoach.app.core.hangul.HangulSyllable
 import com.pilsacoach.app.core.ink.CellRect
 import com.pilsacoach.app.core.skeleton.NormalizedPoint
 
-enum class ScoringMetric(val displayName: String) {
-    ALIGNMENT("중심·줄맞춤"),
-    SIZE("크기·비율"),
-    SHAPE("형태 유사도"),
-    ZONE_BALANCE("초·중·종성 균형"),
-    TILT("기울기 안정성"),
+enum class ScoringMetric(val displayName: String, val shortLabel: String) {
+    ALIGNMENT("중심·줄맞춤", "정렬"),
+    SIZE("크기·비율", "크기"),
+    SHAPE("형태 유사도", "형태"),
+    ZONE_BALANCE("초·중·종성 균형", "균형"),
+    TILT("기울기 안정성", "기울기"),
 }
 
 enum class InvalidInputFlag {

@@ -24,9 +24,13 @@ import com.pilsacoach.app.core.ink.StrokeCodec
 import com.pilsacoach.app.core.scoring.EmaCalculator
 import com.pilsacoach.app.core.scoring.InvalidInputFlag
 import com.pilsacoach.app.core.scoring.ScoringMetric
+import com.pilsacoach.app.core.telemetry.DebugTelemetryReporter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -78,10 +82,30 @@ class SessionRepository @Inject constructor(
     private val customTextDao: CustomTextDao,
     private val corpusRepository: CorpusRepository,
     private val preferencesRepository: UserPreferencesRepository,
+    private val telemetryReporter: DebugTelemetryReporter,
 ) {
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val json = Json {
         ignoreUnknownKeys = true
         classDiscriminator = "type"
+    }
+
+    fun persistProgressAsync(sessionId: Long, cardIndex: Int, elapsedMillis: Long) {
+        backgroundScope.launch {
+            advanceCardIndex(sessionId, cardIndex, elapsedMillis)
+        }
+    }
+
+    fun saveCardAttemptsAndEmaAsync(
+        sessionId: Long,
+        cardIndex: Int,
+        records: List<GradedSlotRecord>,
+    ) {
+        if (records.isEmpty()) return
+        backgroundScope.launch {
+            saveCardAttemptsAndEma(sessionId, cardIndex, records)
+        }
     }
 
     fun observeResumableDailySession(): Flow<PracticeSessionEntity?> =
@@ -193,6 +217,13 @@ class SessionRepository @Inject constructor(
 
         preferencesRepository.setDailyTargetMinutes(targetMinutes)
         preferencesRepository.setOnboardingCompleted(true)
+        telemetryReporter.reportCardAttempts(
+            sessionId = sessionId,
+            sessionType = "DIAGNOSTIC",
+            fontId = fontId,
+            cardIndex = 0,
+            records = records,
+        )
         sessionId
     }
 
@@ -342,6 +373,14 @@ class SessionRepository @Inject constructor(
                 }
             }
         }
+        val session = sessionDao.getById(sessionId)
+        telemetryReporter.reportCardAttempts(
+            sessionId = sessionId,
+            sessionType = session?.sessionType ?: "UNKNOWN",
+            fontId = session?.fontId ?: "unknown",
+            cardIndex = cardIndex,
+            records = valid,
+        )
     }
 
     suspend fun advanceCardIndex(

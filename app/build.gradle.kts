@@ -22,7 +22,13 @@ android {
     }
 
     buildTypes {
+        val debugTelemetryUrl = (project.findProperty("pilsaDebugTelemetryUrl") as String?)
+            ?: "https://pilsa-debug-telemetry-9807603681.asia-east1.run.app/api/v1/attempts"
+        debug {
+            buildConfigField("String", "DEBUG_TELEMETRY_URL", "\"$debugTelemetryUrl\"")
+        }
         release {
+            buildConfigField("String", "DEBUG_TELEMETRY_URL", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -42,6 +48,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

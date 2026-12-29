@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "wise-radius-23rp2",
+    "production": "wise-radius-23rp2"
+  }
+}

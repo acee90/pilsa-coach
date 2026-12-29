@@ -2,6 +2,7 @@ package com.pilsacoach.app.core.ink
 
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -55,6 +56,8 @@ import com.pilsacoach.app.ui.theme.CanvasPaper
 import com.pilsacoach.app.ui.theme.GuideMuted
 import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.ScoreWarn
+import com.pilsacoach.app.ui.theme.ScoreWarnText
+import com.pilsacoach.app.ui.theme.SurfaceElevated
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -92,6 +95,7 @@ fun PracticeDrawingSurface(
     modifier: Modifier = Modifier,
     weakOverlays: Map<Int, WeakOverlay> = emptyMap(),
     warmupPattern: WarmupPattern? = null,
+    onFingerRejected: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val textureStore = remember { TextureBitmapStore { null } }
@@ -136,6 +140,7 @@ fun PracticeDrawingSurface(
     val currentOnEraseStart by rememberUpdatedState(onEraseStart)
     val currentOnEraseAt by rememberUpdatedState(onEraseAt)
     val currentOnEraseEnd by rememberUpdatedState(onEraseEnd)
+    val currentOnFingerRejected by rememberUpdatedState(onFingerRejected)
     val currentSlots by rememberUpdatedState(slots)
     val currentAllowFinger by rememberUpdatedState(allowFingerForTesting)
 
@@ -442,6 +447,41 @@ fun PracticeDrawingSurface(
                                 size = Size(w, h),
                                 style = ComposeStroke(width = 3f, pathEffect = dash),
                             )
+                            if (overlay.label.isNotBlank()) {
+                                drawIntoCanvas { canvas ->
+                                    val native = canvas.nativeCanvas
+                                    val scaledTextSize = (11.5f * fontScale * density).coerceIn(11f * density, 16f * density)
+                                    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = ScoreWarnText.toArgb()
+                                        textSize = scaledTextSize
+                                        isFakeBoldText = true
+                                    }
+                                    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = SurfaceElevated.copy(alpha = 0.94f).toArgb()
+                                    }
+                                    val padH = 6f * density
+                                    val padV = 3f * density
+                                    val cornerR = 4f * density
+                                    val tw = textPaint.measureText(overlay.label)
+                                    val fm = textPaint.fontMetrics
+                                    val th = fm.descent - fm.ascent
+                                    val pillLeft = left.coerceIn(r.left, (r.right - tw - padH * 2f).coerceAtLeast(r.left))
+                                    val pillTop = (top - th - padV * 2f - 4f * density).coerceAtLeast(r.top + 2f * density)
+                                    val pillRect = RectF(
+                                        pillLeft,
+                                        pillTop,
+                                        pillLeft + tw + padH * 2f,
+                                        pillTop + th + padV * 2f,
+                                    )
+                                    native.drawRoundRect(pillRect, cornerR, cornerR, bgPaint)
+                                    native.drawText(
+                                        overlay.label,
+                                        pillLeft + padH,
+                                        pillTop + padV - fm.ascent,
+                                        textPaint,
+                                    )
+                                }
+                            }
                         }
                         is WeakOverlay.CentroidArrow -> {
                             val from = Offset(
@@ -577,8 +617,11 @@ fun PracticeDrawingSurface(
                                     event.buttons.isSecondaryPressed
 
                                 if (!currentAllowFinger && isTouch) {
-                                    // 팜 리젝션: 스타일러스 외 터치는 Wet Ink로 흘리지 않고 소비
+                                    // 팜 리젝션: 스타일러스 외 터치는 Wet Ink로 흘리지 않고 소비 + 최초 1회 안내 콜백
                                     allowNextStroke = false
+                                    if (primaryChange.pressed && !primaryChange.previousPressed) {
+                                        currentOnFingerRejected()
+                                    }
                                     event.changes.fastForEach { it.consume() }
                                 } else if (isStylusEraser) {
                                     allowNextStroke = false

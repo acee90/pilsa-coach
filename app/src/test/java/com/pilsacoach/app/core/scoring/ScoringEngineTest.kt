@@ -88,8 +88,8 @@ class ScoringEngineTest {
         val tooShort = listOf(listOf(NormalizedPoint(0.5f, 0.5f), NormalizedPoint(0.58f, 0.5f)))
         val shortRes = ScoringEngine.scoreCharacter('능', guide, tooShort)
         assertEquals(InvalidInputFlag.TOO_SHORT, shortRes.invalidFlag)
-        assertTrue(shortRes.scoreSimilarity <= 35f)
-        assertTrue(shortRes.scoreTotal <= 45f)
+        assertTrue(shortRes.scoreSimilarity <= 30f)
+        assertTrue(shortRes.scoreTotal <= 40f)
         assertTrue(shortRes.shouldSuggestRetry)
 
         val denseLines = (0..12).map { i ->
@@ -98,25 +98,64 @@ class ScoringEngineTest {
         }
         val denseRes = ScoringEngine.scoreCharacter('능', guide, denseLines)
         assertEquals(InvalidInputFlag.TOO_DENSE, denseRes.invalidFlag)
-        assertTrue(denseRes.scoreSimilarity <= 40f)
-        assertTrue(denseRes.scoreTotal <= 50f)
+        assertTrue(denseRes.scoreSimilarity <= 35f)
+        assertTrue(denseRes.scoreTotal <= 45f)
         assertTrue(denseRes.shouldSuggestRetry)
     }
 
     @Test
     fun shiftedStrokeReducesAlignmentAndReportsDirection() {
         val guide = buildNeungGuide()
+        val shiftedMild = guide.polylines.map { line ->
+            line.map { pt -> NormalizedPoint((pt.x + 0.10f).coerceIn(0f, 1f), pt.y) }
+        }
         val shiftedRight = guide.polylines.map { line ->
             line.map { pt -> NormalizedPoint((pt.x + 0.20f).coerceIn(0f, 1f), pt.y) }
         }
         val exactRes = ScoringEngine.scoreCharacter('능', guide, guide.polylines)
+        val mildRes = ScoringEngine.scoreCharacter('능', guide, shiftedMild)
         val shiftedRes = ScoringEngine.scoreCharacter('능', guide, shiftedRight)
 
         assertTrue(
-            "Alignment should drop when shifted: exact=${exactRes.scoreAlignment}, shifted=${shiftedRes.scoreAlignment}",
-            shiftedRes.scoreAlignment < exactRes.scoreAlignment - 25f,
+            "Mild 10% shift should clearly lower alignment: ${mildRes.scoreAlignment}",
+            mildRes.scoreAlignment < 65f,
         )
-        assertTrue(shiftedRes.scoreAlignment < 70f)
+        assertTrue(
+            "Alignment should drop sharply when shifted: exact=${exactRes.scoreAlignment}, shifted=${shiftedRes.scoreAlignment}",
+            shiftedRes.scoreAlignment < exactRes.scoreAlignment - 60f,
+        )
+        assertTrue(shiftedRes.scoreAlignment < 30f)
+    }
+
+    @Test
+    fun singleStrokeDisplacementTriggersTailErrorAndWeakPenalty() {
+        val guide = buildNeungGuide()
+        val displacedMiddle = guide.polylines.mapIndexed { idx, line ->
+            val dy = if (idx == 1) 0.12f else 0f
+            line.map { pt -> NormalizedPoint(pt.x, (pt.y + dy).coerceIn(0f, 1f)) }
+        }
+        val res = ScoringEngine.scoreCharacter('능', guide, displacedMiddle)
+        val unweightedAvg =
+            0.20f * res.scoreAlignment +
+                0.15f * res.scoreSize +
+                0.30f * res.scoreSimilarity +
+                0.25f * res.scoreZoneBalance +
+                0.10f * res.scoreTilt
+        val minMetric = minOf(
+            res.scoreAlignment,
+            res.scoreSize,
+            res.scoreSimilarity,
+            res.scoreZoneBalance,
+            res.scoreTilt,
+        )
+
+        assertTrue("Expected tail error to pull similarity down: ${res.scoreSimilarity}", res.scoreSimilarity < 75f)
+        if (minMetric < 70f) {
+            assertTrue(
+                "Expected weak-metric penalty: total=${res.scoreTotal}, unweighted=$unweightedAvg",
+                res.scoreTotal < unweightedAvg,
+            )
+        }
     }
 
     @Test

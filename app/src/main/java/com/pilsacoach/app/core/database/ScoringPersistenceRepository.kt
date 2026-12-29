@@ -15,6 +15,7 @@ import com.pilsacoach.app.core.ink.StrokeCodec
 import com.pilsacoach.app.core.scoring.CharacterScoreResult
 import com.pilsacoach.app.core.scoring.EmaCalculator
 import com.pilsacoach.app.core.scoring.InvalidInputFlag
+import com.pilsacoach.app.core.telemetry.DebugTelemetryReporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -38,6 +39,7 @@ class ScoringPersistenceRepository @Inject constructor(
     private val sessionDao: PracticeSessionDao,
     private val attemptDao: CharacterAttemptDao,
     private val statDao: HangulStatDao,
+    private val telemetryReporter: DebugTelemetryReporter,
 ) {
     private var activeFreeSessionId: Long? = null
     private var activeFreeSessionFontId: String? = null
@@ -60,7 +62,7 @@ class ScoringPersistenceRepository @Inject constructor(
         if (validRecords.isEmpty()) return@withContext -1L
 
         val now = System.currentTimeMillis()
-        database.withTransaction {
+        val savedSessionId = database.withTransaction {
             val sessionId = getOrCreateSessionLocked(fontId, sessionType, now)
             val entities = validRecords.map { rec ->
                 val syllable = rec.result.syllable
@@ -121,6 +123,14 @@ class ScoringPersistenceRepository @Inject constructor(
 
             sessionId
         }
+        telemetryReporter.reportCardAttempts(
+            sessionId = savedSessionId,
+            sessionType = sessionType,
+            fontId = fontId,
+            cardIndex = cardIndex,
+            records = validRecords,
+        )
+        savedSessionId
     }
 
     private suspend fun getOrCreateSessionLocked(

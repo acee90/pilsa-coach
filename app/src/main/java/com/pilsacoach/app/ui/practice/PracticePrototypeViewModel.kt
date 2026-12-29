@@ -65,6 +65,8 @@ data class GradingSummary(
     val fadeScore: Float? = null,
     val slotResultsCount: Int = 1,
     val sentenceMetrics: SentenceAggregateMetrics? = null,
+    val primaryTargetChar: Char? = null,
+    val isLivePreview: Boolean = false,
 )
 
 data class PracticePrototypeUiState(

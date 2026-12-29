@@ -1,0 +1,9 @@
+# Keep node_modules/ for --no-build Cloud Run source deploy
+.git/
+.gitignore
+.env
+.env.*
+*.log
+*.md
+.DS_Store
+node_modules/.cache/
