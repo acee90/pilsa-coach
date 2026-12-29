@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +30,8 @@ class UserPreferencesRepository @Inject constructor(
         val GUIDE_OPACITY = floatPreferencesKey("guide_opacity")
         val GRID_TYPE = stringPreferencesKey("grid_type")
         val ALLOW_FINGER_TESTING = booleanPreferencesKey("allow_finger_testing")
+        val DAILY_TARGET_MINUTES = intPreferencesKey("daily_target_minutes")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val preferences: Flow<UserPreferences> = context.userPrefsDataStore.data.map { prefs ->
@@ -38,6 +41,8 @@ class UserPreferencesRepository @Inject constructor(
         val gridType = prefs[Keys.GRID_TYPE]
             ?.let { raw -> runCatching { GridType.valueOf(raw) }.getOrNull() }
             ?: GridType.QUAD
+        val dailyMinutes = (prefs[Keys.DAILY_TARGET_MINUTES] ?: UserPreferences.DEFAULT_DAILY_MINUTES)
+            .let { if (it in UserPreferences.ALLOWED_DAILY_MINUTES) it else UserPreferences.DEFAULT_DAILY_MINUTES }
         UserPreferences(
             brushSizeDp = (prefs[Keys.BRUSH_SIZE_DP] ?: UserPreferences.DEFAULT_BRUSH_SIZE_DP)
                 .coerceIn(UserPreferences.MIN_BRUSH_SIZE_DP, UserPreferences.MAX_BRUSH_SIZE_DP),
@@ -48,6 +53,8 @@ class UserPreferencesRepository @Inject constructor(
                 .coerceIn(UserPreferences.MIN_GUIDE_OPACITY, UserPreferences.MAX_GUIDE_OPACITY),
             gridType = gridType,
             allowFingerTesting = prefs[Keys.ALLOW_FINGER_TESTING] ?: false,
+            dailyTargetMinutes = dailyMinutes,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
     }
 
@@ -90,6 +97,19 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAllowFingerTesting(allow: Boolean) {
         context.userPrefsDataStore.edit {
             it[Keys.ALLOW_FINGER_TESTING] = allow
+        }
+    }
+
+    suspend fun setDailyTargetMinutes(minutes: Int) {
+        val safe = if (minutes in UserPreferences.ALLOWED_DAILY_MINUTES) minutes else UserPreferences.DEFAULT_DAILY_MINUTES
+        context.userPrefsDataStore.edit {
+            it[Keys.DAILY_TARGET_MINUTES] = safe
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.userPrefsDataStore.edit {
+            it[Keys.ONBOARDING_COMPLETED] = completed
         }
     }
 }

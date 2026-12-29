@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
 import com.pilsacoach.app.ui.theme.GuideMuted
@@ -56,6 +59,7 @@ import com.pilsacoach.app.ui.theme.SurfaceWarm
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
+    onRetakeDiagnostic: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -168,6 +172,60 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // 하루 목표 할당량 & 초기 진단 다시 하기
+            Surface(
+                color = SurfaceWarm,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, BorderPaper),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("하루 목표 할당량", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "타이머 압박 없이 매일 편안하게 마칠 수 있는 카드 분량으로 구성됩니다.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = GuideMuted,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(5, 10, 15).forEach { minutes ->
+                            FilterChip(
+                                selected = uiState.dailyTargetMinutes == minutes,
+                                onClick = { viewModel.setDailyTargetMinutes(minutes) },
+                                label = { Text("${minutes}분 코스") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = InkNavy,
+                                    selectedLabelColor = SurfaceElevated,
+                                ),
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = BorderPaper)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("초기 6글자 진단", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "비포/애프터 비교 기준선을 새로 측정하고 싶을 때 다시 진행할 수 있어요.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GuideMuted,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onRetakeDiagnostic,
+                            border = BorderStroke(1.dp, BorderPaper),
+                        ) {
+                            Text("다시 하기", color = InkNavy)
                         }
                     }
                 }

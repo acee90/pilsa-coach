@@ -3,6 +3,7 @@ package com.pilsacoach.app.ui.analytics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pilsacoach.app.core.database.ScoringPersistenceRepository
+import com.pilsacoach.app.core.database.SessionRepository
 import com.pilsacoach.app.core.database.dao.RecentAttemptWithFontRow
 import com.pilsacoach.app.core.database.dao.StructureAvgRow
 import com.pilsacoach.app.core.database.entities.FontProfileEntity
@@ -49,6 +50,7 @@ data class AnalyticsUiState(
     },
     val jamoRankings: Map<JamoCategory, List<JamoRankItem>> = emptyMap(),
     val recentAttempts: List<RecentAttemptWithFontRow> = emptyList(),
+    val isStartingSession: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,10 +58,12 @@ data class AnalyticsUiState(
 class AnalyticsViewModel @Inject constructor(
     private val fontRepository: FontRepository,
     private val persistenceRepository: ScoringPersistenceRepository,
+    private val sessionRepository: SessionRepository,
 ) : ViewModel() {
 
     private val selectedFontFilter = MutableStateFlow<String?>(null)
     private val selectedJamoCategory = MutableStateFlow(JamoCategory.CHO)
+    private val isStartingSession = MutableStateFlow(false)
 
     private val _uiState = MutableStateFlow(AnalyticsUiState())
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
@@ -84,7 +88,8 @@ class AnalyticsViewModel @Inject constructor(
                 persistenceRepository.observeAllStats(),
                 selectedJamoCategory,
                 fontScopedData,
-            ) { fonts, allStats, category, (fontId, structAvgs, recents) ->
+                isStartingSession,
+            ) { fonts, allStats, category, (fontId, structAvgs, recents), starting ->
                 buildUiState(
                     fonts = fonts,
                     fontId = fontId,
@@ -92,6 +97,7 @@ class AnalyticsViewModel @Inject constructor(
                     allStats = allStats,
                     structAvgs = structAvgs,
                     recents = recents,
+                    isStartingSession = starting,
                 )
             }.collect { newState ->
                 _uiState.value = newState
@@ -107,6 +113,26 @@ class AnalyticsViewModel @Inject constructor(
         selectedJamoCategory.value = category
     }
 
+    fun startWeakFocusSession(
+        structure: HangulStructureType,
+        onSessionReady: (Long) -> Unit,
+    ) {
+        if (isStartingSession.value) return
+        viewModelScope.launch {
+            isStartingSession.value = true
+            try {
+                val fontId = selectedFontFilter.value ?: fontRepository.getSelectedFont().id
+                val sessionId = sessionRepository.createWeakFocusSession(
+                    fontId = fontId,
+                    structure = structure,
+                )
+                onSessionReady(sessionId)
+            } finally {
+                isStartingSession.value = false
+            }
+        }
+    }
+
     private fun buildUiState(
         fonts: List<FontProfileEntity>,
         fontId: String?,
@@ -114,6 +140,7 @@ class AnalyticsViewModel @Inject constructor(
         allStats: List<HangulStatEntity>,
         structAvgs: List<StructureAvgRow>,
         recents: List<RecentAttemptWithFontRow>,
+        isStartingSession: Boolean,
     ): AnalyticsUiState {
         val emaByStruct = allStats
             .filter { it.key.startsWith(HangulSyllable.KEY_PREFIX_STRUCT) }
@@ -173,6 +200,7 @@ class AnalyticsViewModel @Inject constructor(
             structureItems = structureItems,
             jamoRankings = jamoRankings,
             recentAttempts = recents,
+            isStartingSession = isStartingSession,
         )
     }
 }

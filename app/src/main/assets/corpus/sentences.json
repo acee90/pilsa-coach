@@ -1,0 +1,422 @@
+[
+  {
+    "id": "sent_001",
+    "text": "천 리 길도 한 걸음부터",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_002",
+    "text": "시작이 반이다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_003",
+    "text": "티끌 모아 태산",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_004",
+    "text": "공든 탑이 무너지랴",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_005",
+    "text": "가는 말이 고와야 오는 말이 곱다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_006",
+    "text": "낮말은 새가 듣고 밤말은 쥐가 듣는다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_007",
+    "text": "구슬이 서 말이라도 꿰어야 보배",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_008",
+    "text": "돌다리도 두들겨 보고 건너라",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_009",
+    "text": "백지장도 맞들면 낫다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_010",
+    "text": "소 잃고 외양간 고친다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_011",
+    "text": "쇠뿔도 단김에 빼라",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_012",
+    "text": "아는 길도 물어 가라",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_013",
+    "text": "원숭이도 나무에서 떨어진다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_014",
+    "text": "콩 심은 데 콩 나고 팥 심은 데 팥 난다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_015",
+    "text": "호랑이도 제 말 하면 온다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_016",
+    "text": "등잔 밑이 어둡다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_017",
+    "text": "빈 수레가 요란하다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_018",
+    "text": "세 살 버릇 여든까지 간다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_019",
+    "text": "말이 씨가 된다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_020",
+    "text": "우물을 파도 한 우물을 파라",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_021",
+    "text": "벼는 익을수록 고개를 숙인다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_022",
+    "text": "고생 끝에 낙이 온다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_023",
+    "text": "웃는 얼굴에 침 못 뱉는다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_024",
+    "text": "하늘이 무너져도 솟아날 구멍이 있다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_025",
+    "text": "갈수록 태산이다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_026",
+    "text": "금강산도 식후경",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_027",
+    "text": "낙숫물이 댓돌을 뚫는다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_028",
+    "text": "급할수록 돌아가라",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_029",
+    "text": "하나를 보면 열을 안다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_030",
+    "text": "제 눈에 안경이다",
+    "source": "한국 속담",
+    "category": "PROVERB"
+  },
+  {
+    "id": "sent_031",
+    "text": "별 헤는 밤에 마음을 적다",
+    "source": "자체 필사",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_032",
+    "text": "하늘을 우러러 한 점 부끄럼 없기를",
+    "source": "윤동주 서시",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_033",
+    "text": "잎새에 이는 바람에도 나는 괴로워했다",
+    "source": "윤동주 서시",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_034",
+    "text": "오늘 밤에도 별이 바람에 스치운다",
+    "source": "윤동주 서시",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_035",
+    "text": "계절이 지나가는 하늘에는 가을이 가득 차 있습니다",
+    "source": "윤동주 별 헤는 밤",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_036",
+    "text": "별 하나에 추억과 별 하나에 사랑과",
+    "source": "윤동주 별 헤는 밤",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_037",
+    "text": "산에는 꽃 피네 꽃이 피네",
+    "source": "김소월 산유화",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_038",
+    "text": "갈 봄 여름 없이 꽃이 피네",
+    "source": "김소월 산유화",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_039",
+    "text": "나 보기가 역겨워 가실 때에는",
+    "source": "김소월 진달래꽃",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_040",
+    "text": "엄마야 누나야 강변 살자",
+    "source": "김소월 엄마야 누나야",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_041",
+    "text": "뜰에는 반짝이는 금모래 빛",
+    "source": "김소월 엄마야 누나야",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_042",
+    "text": "님은 갔습니다 아아 사랑하는 나의 님은 갔습니다",
+    "source": "한용운 님의 침묵",
+    "category": "CLASSIC"
+  },
+  {
+    "id": "sent_043",
+    "text": "태산이 높다 하되 하늘 아래 뫼이로다",
+    "source": "양사언 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_044",
+    "text": "오르고 또 오르면 못 오를 리 없건마는",
+    "source": "양사언 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_045",
+    "text": "이 몸이 죽고 죽어 일백 번 고쳐 죽어",
+    "source": "정몽주 단심가",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_046",
+    "text": "청산리 벽계수야 수이 감을 자랑 마라",
+    "source": "황진이 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_047",
+    "text": "동짓달 기나긴 밤을 한 허리를 베어 내어",
+    "source": "황진이 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_048",
+    "text": "구름이 무심탄 말이 아마도 허랑하다",
+    "source": "이존오 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_049",
+    "text": "국화야 너는 어이 삼월 동풍 다 보내고",
+    "source": "이정보 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_050",
+    "text": "말없는 청산이요 태 없는 유수로다",
+    "source": "성혼 시조",
+    "category": "SIJO"
+  },
+  {
+    "id": "sent_051",
+    "text": "천천히 또렷하게 한 글자씩 써 내려간다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  },
+  {
+    "id": "sent_052",
+    "text": "어제보다 오늘의 획이 한결 차분하다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  },
+  {
+    "id": "sent_053",
+    "text": "조급하지 않고 내 호흡대로 따라 쓴다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  },
+  {
+    "id": "sent_054",
+    "text": "좋은 글씨는 꾸준한 손끝에서 자란다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  },
+  {
+    "id": "sent_055",
+    "text": "작은 연습이 모여 나만의 필체가 된다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  },
+  {
+    "id": "sent_056",
+    "text": "가로획은 곧고 부드럽게 이어 그린다",
+    "source": "글씨 기본",
+    "category": "PRACTICE"
+  },
+  {
+    "id": "sent_057",
+    "text": "세로획은 중심선을 따라 반듯하게 내린다",
+    "source": "글씨 기본",
+    "category": "PRACTICE"
+  },
+  {
+    "id": "sent_058",
+    "text": "받침의 중심을 맞추면 글자가 단단해진다",
+    "source": "글씨 기본",
+    "category": "PRACTICE"
+  },
+  {
+    "id": "sent_059",
+    "text": "글자 사이 간격이 고르면 문장이 편안하다",
+    "source": "글씨 기본",
+    "category": "PRACTICE"
+  },
+  {
+    "id": "sent_060",
+    "text": "잠시 숨을 고르고 어깨의 힘을 풀어 본다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  },
+  {
+    "id": "sent_061",
+    "text": "창밖의 햇살이 종이 위에 따뜻하게 머문다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_062",
+    "text": "고요한 아침에 따뜻한 차 한 잔을 마신다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_063",
+    "text": "바람이 지나간 자리에 맑은 향기가 남는다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_064",
+    "text": "오래된 공책을 펼치면 지난 계절이 떠오른다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_065",
+    "text": "매일 조금씩 기록하면 하루가 선명해진다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_066",
+    "text": "느리게 걷다 보면 보이지 않던 꽃이 보인다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_067",
+    "text": "마음이 복잡한 날에는 짧은 문장을 옮겨 적는다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_068",
+    "text": "오늘의 나에게 다정한 한마디를 남겨 보자",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_069",
+    "text": "작은 성취를 반갑게 기록하며 나아간다",
+    "source": "일상 단상",
+    "category": "DAILY"
+  },
+  {
+    "id": "sent_070",
+    "text": "펜끝에 담은 정성이 내일의 습관을 만든다",
+    "source": "필사 습관",
+    "category": "ROUTINE"
+  }
+]

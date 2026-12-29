@@ -45,6 +45,7 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.TextureBitmapStore
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import com.pilsacoach.app.core.curriculum.WarmupPattern
 import com.pilsacoach.app.core.database.GridType
 import com.pilsacoach.app.core.database.GuideMode
 import com.pilsacoach.app.core.scoring.WeakOverlay
@@ -60,7 +61,7 @@ import kotlin.math.sin
 
 /**
  * 5계층 S펜 필기 캔버스:
- * - Layer 0: 따뜻한 종이 배경 + 4/9분할 격자(또는 문장 줄노트) + 펜 두께 1:1 동기화 스켈레톤/원본 가이드 + ②번 칸 페이드
+ * - Layer 0: 따뜻한 종이 배경 + 4/9분할 격자(또는 문장 줄노트/워밍업 선) + 펜 두께 1:1 동기화 스켈레톤/원본 가이드 + ②번 칸 페이드
  * - Layer 1: Dry Ink (CanvasStrokeRenderer + nativeCanvas.withSave + pendingStrokes 동기 버퍼)
  * - Layer 1.5: 최약 지표 시각적 하이라이트 오버레이 (WeakOverlay)
  * - Layer 2: 수동 지우개 핸들러 OR Wet Ink (InProgressStrokes)
@@ -90,6 +91,7 @@ fun PracticeDrawingSurface(
     onEraseEnd: () -> Unit,
     modifier: Modifier = Modifier,
     weakOverlays: Map<Int, WeakOverlay> = emptyMap(),
+    warmupPattern: WarmupPattern? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val textureStore = remember { TextureBitmapStore { null } }
@@ -142,12 +144,91 @@ fun PracticeDrawingSurface(
             .background(CanvasPaper)
             .onSizeChanged(onCanvasSizeChanged),
     ) {
-        // Layer 0: 격자/줄노트 + 펜 두께 1:1 동기화 스켈레톤/원본 가이드
+        // Layer 0: 격자/줄노트/워밍업 + 펜 두께 1:1 동기화 스켈레톤/원본 가이드
         Canvas(modifier = Modifier.fillMaxSize()) {
             val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
             val lineColor = GuideMuted.copy(alpha = 0.28f)
             val outerBorderColor = BorderPaper
             val guideColor = InkNavy
+
+            if (warmupPattern != null) {
+                val padX = size.width * 0.12f
+                val padY = size.height * 0.18f
+                val w = size.width - padX * 2f
+                val h = size.height - padY * 2f
+                val strokeColor = guideColor.copy(alpha = guideOpacity.coerceIn(0.25f, 0.65f))
+                val dotColor = InkNavy.copy(alpha = 0.72f)
+                val wDash = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
+
+                when (warmupPattern) {
+                    WarmupPattern.HORIZONTAL_LINES -> {
+                        for (i in 0..2) {
+                            val y = padY + h * (i / 2f)
+                            drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(padX, y))
+                            drawLine(
+                                color = strokeColor,
+                                start = Offset(padX, y),
+                                end = Offset(padX + w, y),
+                                strokeWidth = brushSizePx,
+                                cap = StrokeCap.Round,
+                                pathEffect = wDash,
+                            )
+                        }
+                    }
+                    WarmupPattern.VERTICAL_LINES -> {
+                        for (i in 0..3) {
+                            val x = padX + w * (i / 3f)
+                            drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(x, padY))
+                            drawLine(
+                                color = strokeColor,
+                                start = Offset(x, padY),
+                                end = Offset(x, padY + h),
+                                strokeWidth = brushSizePx,
+                                cap = StrokeCap.Round,
+                                pathEffect = wDash,
+                            )
+                        }
+                    }
+                    WarmupPattern.DIAGONAL_LINES -> {
+                        for (i in 0..2) {
+                            val xStart = padX + w * (i / 3f)
+                            val xEnd = xStart + w * 0.30f
+                            drawCircle(dotColor, radius = brushSizePx * 0.8f, center = Offset(xStart, padY))
+                            drawLine(
+                                color = strokeColor,
+                                start = Offset(xStart, padY),
+                                end = Offset(xEnd, padY + h),
+                                strokeWidth = brushSizePx,
+                                cap = StrokeCap.Round,
+                                pathEffect = wDash,
+                            )
+                        }
+                    }
+                    WarmupPattern.CIRCLES -> {
+                        val radius = min(w / 7.5f, h * 0.44f)
+                        val cy = padY + h * 0.5f
+                        for (i in 0..2) {
+                            val cx = padX + w * ((i + 0.5f) / 3f)
+                            drawCircle(
+                                color = strokeColor,
+                                radius = radius,
+                                center = Offset(cx, cy),
+                                style = ComposeStroke(
+                                    width = brushSizePx,
+                                    cap = StrokeCap.Round,
+                                    pathEffect = wDash,
+                                ),
+                            )
+                            drawCircle(
+                                color = dotColor,
+                                radius = brushSizePx * 0.7f,
+                                center = Offset(cx, cy - radius),
+                            )
+                        }
+                    }
+                }
+                return@Canvas
+            }
 
             // 문장 모드일 때는 행 단위 베이스라인·중심선·미세 간격 눈금만 표시
             if (isSentenceMode && slots.isNotEmpty()) {

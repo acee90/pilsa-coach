@@ -17,6 +17,8 @@ data class UserPreferences(
     val guideOpacity: Float = DEFAULT_GUIDE_OPACITY,
     val gridType: GridType = GridType.QUAD,
     val allowFingerTesting: Boolean = false,
+    val dailyTargetMinutes: Int = DEFAULT_DAILY_MINUTES,
+    val onboardingCompleted: Boolean = false,
 ) {
     companion object {
         const val MIN_BRUSH_SIZE_DP = 2f
@@ -26,5 +28,7 @@ data class UserPreferences(
         const val MIN_GUIDE_OPACITY = 0.10f
         const val MAX_GUIDE_OPACITY = 0.80f
         const val DEFAULT_GUIDE_OPACITY = 0.35f
+        const val DEFAULT_DAILY_MINUTES = 10
+        val ALLOWED_DAILY_MINUTES = setOf(5, 10, 15)
     }
 }

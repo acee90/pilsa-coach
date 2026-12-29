@@ -15,6 +15,12 @@ interface DailyStreakDao {
     @Query("SELECT * FROM daily_streaks ORDER BY date_epoch_day DESC LIMIT :limit")
     fun observeRecent(limit: Int = 30): Flow<List<DailyStreakEntity>>
 
+    @Query("SELECT date_epoch_day FROM daily_streaks WHERE goal_met = 1 ORDER BY date_epoch_day DESC")
+    fun observeAllGoalMetDays(): Flow<List<Long>>
+
+    @Query("SELECT date_epoch_day FROM daily_streaks WHERE goal_met = 1 ORDER BY date_epoch_day DESC")
+    suspend fun getAllGoalMetDays(): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(streak: DailyStreakEntity)
 }

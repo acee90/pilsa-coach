@@ -22,6 +22,55 @@ interface PracticeSessionDao {
     @Query("SELECT * FROM practice_sessions WHERE status = 'IN_PROGRESS' ORDER BY started_at DESC LIMIT 1")
     suspend fun getLatestInProgress(): PracticeSessionEntity?
 
+    @Query(
+        """
+        SELECT * FROM practice_sessions
+        WHERE session_type = 'DAILY_MIX'
+          AND status = 'IN_PROGRESS'
+          AND started_at >= :dayStartMillis
+        ORDER BY started_at DESC
+        LIMIT 1
+        """,
+    )
+    fun observeLatestResumable(dayStartMillis: Long): Flow<PracticeSessionEntity?>
+
+    @Query(
+        """
+        UPDATE practice_sessions
+        SET status = 'ABANDONED'
+        WHERE session_type = 'DAILY_MIX'
+          AND status = 'IN_PROGRESS'
+          AND started_at < :dayStartMillis
+        """,
+    )
+    suspend fun abandonStaleInProgress(dayStartMillis: Long)
+
+    @Query(
+        """
+        UPDATE practice_sessions
+        SET status = 'ABANDONED'
+        WHERE session_type = 'DAILY_MIX'
+          AND status = 'IN_PROGRESS'
+        """,
+    )
+    suspend fun abandonAllInProgressDaily()
+
+    @Query("SELECT COUNT(*) FROM practice_sessions WHERE session_type = 'DAILY_MIX' AND status = 'COMPLETED'")
+    suspend fun countCompletedDailySessions(): Int
+
+    @Query("SELECT COUNT(*) FROM practice_sessions WHERE session_type = 'DAILY_MIX' AND status = 'COMPLETED'")
+    fun observeCompletedDailyCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT id FROM practice_sessions
+        WHERE status = 'COMPLETED' AND session_type IN ('DAILY_MIX', 'WEAK_FOCUS')
+        ORDER BY completed_at DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getRecentCompletedSessionIds(limit: Int = 2): List<Long>
+
     @Query("SELECT * FROM practice_sessions ORDER BY started_at DESC LIMIT :limit")
     fun observeRecent(limit: Int = 20): Flow<List<PracticeSessionEntity>>
 }

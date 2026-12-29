@@ -1,0 +1,610 @@
+[
+  {
+    "word": "가을",
+    "structures": [
+      "S1_V_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "나무",
+    "structures": [
+      "S1_V_NO",
+      "S2_H_NO"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "바람",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "하늘",
+    "structures": [
+      "S1_V_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "바다",
+    "structures": [
+      "S1_V_NO"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "소리",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "마음",
+    "structures": [
+      "S1_V_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "미소",
+    "structures": [
+      "S1_V_NO",
+      "S2_H_NO"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "사랑",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "사람",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "시간",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "기억",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "노래",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "구름",
+    "structures": [
+      "S2_H_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "별빛",
+    "structures": [
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "햇살",
+    "structures": [
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "달빛",
+    "structures": [
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "새벽",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "저녁",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "아침",
+    "structures": [
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 1
+  },
+  {
+    "word": "고향",
+    "structures": [
+      "S2_H_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "도서관",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO",
+      "S6_C_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "모자",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "우산",
+    "structures": [
+      "S2_H_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "소나무",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "호수",
+    "structures": [
+      "S2_H_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "부드러움",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "하루",
+    "structures": [
+      "S1_V_NO",
+      "S2_H_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "오후",
+    "structures": [
+      "S2_H_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "우리",
+    "structures": [
+      "S2_H_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "과일",
+    "structures": [
+      "S3_C_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "화분",
+    "structures": [
+      "S3_C_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "사과",
+    "structures": [
+      "S1_V_NO",
+      "S3_C_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "대화",
+    "structures": [
+      "S1_V_NO",
+      "S3_C_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "기회",
+    "structures": [
+      "S1_V_NO",
+      "S3_C_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "외출",
+    "structures": [
+      "S3_C_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "위로",
+    "structures": [
+      "S3_C_NO",
+      "S2_H_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "의미",
+    "structures": [
+      "S3_C_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "희망",
+    "structures": [
+      "S3_C_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "되돌아",
+    "structures": [
+      "S3_C_NO",
+      "S5_H_YES",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "가능성",
+    "structures": [
+      "S1_V_NO",
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "능력",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "동행",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "봄바람",
+    "structures": [
+      "S5_H_YES",
+      "S1_V_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "눈물",
+    "structures": [
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "문장",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "숨결",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "꿈길",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "종이",
+    "structures": [
+      "S5_H_YES",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "물결",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "관찰",
+    "structures": [
+      "S6_C_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "광장",
+    "structures": [
+      "S6_C_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "권리",
+    "structures": [
+      "S6_C_YES",
+      "S1_V_NO"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "완성",
+    "structures": [
+      "S6_C_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "원칙",
+    "structures": [
+      "S6_C_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "월요일",
+    "structures": [
+      "S6_C_YES",
+      "S2_H_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "환경",
+    "structures": [
+      "S6_C_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "황금",
+    "structures": [
+      "S6_C_YES",
+      "S5_H_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "계획",
+    "structures": [
+      "S1_V_NO",
+      "S6_C_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "의지",
+    "structures": [
+      "S3_C_NO",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "고요한",
+    "structures": [
+      "S2_H_NO",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "맑은",
+    "structures": [
+      "S4_V_YES",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "푸른",
+    "structures": [
+      "S2_H_NO",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "깊은",
+    "structures": [
+      "S4_V_YES",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "따뜻한",
+    "structures": [
+      "S1_V_NO",
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "소중한",
+    "structures": [
+      "S2_H_NO",
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "단정한",
+    "structures": [
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "천천히",
+    "structures": [
+      "S4_V_YES",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "공부",
+    "structures": [
+      "S5_H_YES",
+      "S2_H_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "연습",
+    "structures": [
+      "S4_V_YES",
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "괜찮아",
+    "structures": [
+      "S6_C_YES",
+      "S4_V_YES",
+      "S1_V_NO"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "왼쪽",
+    "structures": [
+      "S6_C_YES",
+      "S5_H_YES"
+    ],
+    "difficulty": 3
+  },
+  {
+    "word": "달팽이",
+    "structures": [
+      "S4_V_YES",
+      "S1_V_NO"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "꽃잎",
+    "structures": [
+      "S5_H_YES",
+      "S4_V_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "웃음",
+    "structures": [
+      "S5_H_YES"
+    ],
+    "difficulty": 2
+  },
+  {
+    "word": "열쇠",
+    "structures": [
+      "S4_V_YES",
+      "S3_C_NO"
+    ],
+    "difficulty": 2
+  }
+]

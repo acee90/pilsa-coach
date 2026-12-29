@@ -21,6 +21,7 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val userFonts: List<FontProfileEntity> = emptyList(),
+    val dailyTargetMinutes: Int = com.pilsacoach.app.core.database.UserPreferences.DEFAULT_DAILY_MINUTES,
     val allowFingerTesting: Boolean = false,
     val statusMessage: String? = null,
     val isImporting: Boolean = false,
@@ -46,7 +47,12 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             preferencesRepository.preferences.collect { prefs ->
-                _uiState.update { it.copy(allowFingerTesting = prefs.allowFingerTesting) }
+                _uiState.update {
+                    it.copy(
+                        dailyTargetMinutes = prefs.dailyTargetMinutes,
+                        allowFingerTesting = prefs.allowFingerTesting,
+                    )
+                }
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
@@ -75,6 +81,12 @@ class SettingsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(statusMessage = if (ok) "사용자 폰트를 삭제했어요." else "폰트를 삭제하지 못했어요.")
             }
+        }
+    }
+
+    fun setDailyTargetMinutes(minutes: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setDailyTargetMinutes(minutes)
         }
     }
 

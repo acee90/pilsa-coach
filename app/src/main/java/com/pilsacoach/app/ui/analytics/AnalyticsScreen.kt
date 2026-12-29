@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AnalyticsScreen(
     onNavigateBack: () -> Unit,
-    onPracticeStructure: (HangulStructureType) -> Unit,
+    onOpenSession: (Long) -> Unit,
     viewModel: AnalyticsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -145,7 +145,10 @@ fun AnalyticsScreen(
                     uiState.structureItems.forEach { item ->
                         StructureScoreCard(
                             item = item,
-                            onPracticeClick = { onPracticeStructure(item.structure) },
+                            enabled = !uiState.isStartingSession,
+                            onPracticeClick = {
+                                viewModel.startWeakFocusSession(item.structure, onOpenSession)
+                            },
                         )
                     }
                 }
@@ -322,6 +325,7 @@ fun AnalyticsScreen(
 @Composable
 private fun StructureScoreCard(
     item: StructureScoreItem,
+    enabled: Boolean = true,
     onPracticeClick: () -> Unit,
 ) {
     val score = item.score
@@ -393,6 +397,7 @@ private fun StructureScoreCard(
 
                 OutlinedButton(
                     onClick = onPracticeClick,
+                    enabled = enabled,
                     border = BorderStroke(1.dp, BorderPaper),
                     shape = RoundedCornerShape(8.dp),
                 ) {

@@ -80,6 +80,79 @@ interface CharacterAttemptDao {
     @Query(
         """
         SELECT * FROM character_attempts
+        WHERE session_id = :sessionId
+        ORDER BY card_index ASC, slot_index ASC, created_at ASC
+        """,
+    )
+    suspend fun getBySession(sessionId: Long): List<CharacterAttemptEntity>
+
+    @Query(
+        """
+        SELECT score_total FROM character_attempts
+        WHERE cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
+        ORDER BY created_at DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getRecentIndependentScores(limit: Int): List<Float>
+
+    @Query(
+        """
+        SELECT score_total FROM character_attempts
+        WHERE cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
+        ORDER BY created_at DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeRecentIndependentScores(limit: Int = 50): Flow<List<Float>>
+
+    @Query(
+        """
+        SELECT DISTINCT target_char FROM character_attempts
+        WHERE session_id IN (:sessionIds)
+        """,
+    )
+    suspend fun getDistinctCharsForSessions(sessionIds: List<Long>): List<String>
+
+    @Query(
+        """
+        SELECT * FROM character_attempts
+        WHERE is_baseline = 1
+        ORDER BY created_at ASC
+        """,
+    )
+    suspend fun getAllBaselines(): List<CharacterAttemptEntity>
+
+    @Query(
+        """
+        SELECT * FROM character_attempts
+        WHERE session_id != :excludeSessionId
+          AND target_char IN (:chars)
+          AND cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
+        ORDER BY created_at DESC
+        """,
+    )
+    suspend fun getPreviousAttemptsForChars(
+        excludeSessionId: Long,
+        chars: List<String>,
+    ): List<CharacterAttemptEntity>
+
+    @Query(
+        """
+        SELECT MAX(score_total) FROM character_attempts
+        WHERE structure_type = :structureType
+          AND session_id != :excludeSessionId
+          AND cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
+        """,
+    )
+    suspend fun getMaxStructureScoreBeforeSession(
+        structureType: String,
+        excludeSessionId: Long,
+    ): Float?
+
+    @Query(
+        """
+        SELECT * FROM character_attempts
         WHERE target_char = :targetChar AND is_baseline = 1
         ORDER BY created_at ASC
         LIMIT 1
