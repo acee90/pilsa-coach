@@ -106,6 +106,8 @@ data class PracticeSessionUiState(
     val canRedo: Boolean = false,
     val feedback: Map<Int, CardFeedback> = emptyMap(),
     val focused: FocusedAttempt? = null,
+    /** 방금 완성한 글자에 대한 반응. */
+    val reaction: ScoreReaction? = null,
     /** 이미 쓴 칸에 붙잡아 둔 본보기. 글씨체·펜·크기를 바꾼 뒤에만 채워진다. */
     val pinnedGlyphs: Map<Int, PinnedGlyph> = emptyMap(),
     /** 설정창에서 보여줄 글씨체 표본과 미리보기 글자. */
@@ -210,6 +212,9 @@ class PracticeSessionViewModel @Inject constructor(
     private var liveScoreJob: Job? = null
     private var guideJob: Job? = null
     private var strokeVersion = 0L
+    /** 새로 쓴 획이 채점을 기다리는 중. 지우거나 되돌려서 다시 채점할 때는 반응하지 않는다. */
+    private var reactToNextScore = false
+    private var reactionCount = 0L
     private var activeSlotIndex: Int? = null
     private var hasWrittenWithPen = false
     /** 칸별 최근 채점 결과. 획이 그대로면 다시 채점하지 않는다. */
@@ -393,6 +398,7 @@ class PracticeSessionViewModel @Inject constructor(
         val current = history.getOrElse(historyIndex) { emptyList() }
         clearNoticeOnly()
         onStrokesMutated(current + finished, commitToHistory = true, debounceMs = LIVE_PREVIEW_DEBOUNCE_MS)
+        reactToNextScore = true
     }
 
     fun startErase() = eraser.startErase()
@@ -462,6 +468,7 @@ class PracticeSessionViewModel @Inject constructor(
                 fadedSlotIndices = emptySet(),
                 feedback = emptyMap(),
                 focused = null,
+                reaction = null,
                 pinnedGlyphs = emptyMap(),
                 noticeMessage = null,
                 warmupCompleted = false,
@@ -664,6 +671,7 @@ class PracticeSessionViewModel @Inject constructor(
         debounceMs: Long,
     ) {
         strokeVersion++
+        reactToNextScore = false
         liveScoreJob?.cancel()
         if (commitToHistory) {
             commitStrokes(newStrokes)
@@ -698,11 +706,16 @@ class PracticeSessionViewModel @Inject constructor(
             val lastSlot = state.strokes.asReversed()
                 .firstNotNullOfOrNull { stroke -> bySlot.entries.firstOrNull { stroke in it.value }?.key }
             val focused = lastSlot?.let { slotCache[it] }
+            val reaction = focused?.record
+                ?.takeIf { reactToNextScore && it.result.invalidFlag == InvalidInputFlag.NONE }
+                ?.let { ScoreReaction.of(++reactionCount, it.slot.index, it.slot.cellStage, it.result.scoreTotal) }
+            reactToNextScore = false
             _uiState.update {
                 it.copy(
                     feedback = graded.map { g -> g.record }
                         .groupBy { r -> r.slot.cardIndex }
                         .mapValues { (card, records) -> buildFeedback(records, state.cards.getOrNull(card)) },
+                    reaction = reaction ?: it.reaction,
                     focused = focused?.let { g ->
                         FocusedAttempt(
                             cardIndex = g.record.slot.cardIndex,
