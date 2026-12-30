@@ -1,9 +1,12 @@
 package com.pilsacoach.app.ui.practice
 
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,34 +40,45 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoFixNormal
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -72,32 +86,45 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.pilsacoach.app.core.curriculum.SessionCard
 import com.pilsacoach.app.core.database.GridType
 import com.pilsacoach.app.core.database.GuideMode
+import com.pilsacoach.app.core.database.PaperType
 import com.pilsacoach.app.core.database.PracticeCellSize
-import com.pilsacoach.app.core.database.PracticeStyle
+import com.pilsacoach.app.core.database.ToolPosition
 import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.core.ink.CellRect
+import com.pilsacoach.app.core.ink.PracticeFrame
 import com.pilsacoach.app.core.ink.drawFontGlyph
 import com.pilsacoach.app.core.ink.drawWeakOverlay
+import com.pilsacoach.app.core.ink.usesComparePanel
 import com.pilsacoach.app.core.scoring.CharacterScoreResult
 import com.pilsacoach.app.core.scoring.ScoringEngine
 import com.pilsacoach.app.core.scoring.ScoringMetric
 import com.pilsacoach.app.core.scoring.WeakOverlay
-import com.pilsacoach.app.ui.theme.BorderPaper
-import com.pilsacoach.app.ui.theme.InkNavy
+import com.pilsacoach.app.ui.theme.CanvasPaper
+import com.pilsacoach.app.ui.theme.CoachRed
+import com.pilsacoach.app.ui.theme.DeskMat
 import com.pilsacoach.app.ui.theme.InkPrimary
-import com.pilsacoach.app.ui.theme.ScoreGoodText
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintIcon
+import com.pilsacoach.app.ui.theme.PrintLine
+import com.pilsacoach.app.ui.theme.PrintLineFaint
+import com.pilsacoach.app.ui.theme.ScoreGood
 import com.pilsacoach.app.ui.theme.ScoreWarn
-import com.pilsacoach.app.ui.theme.ScoreWarnText
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 import kotlin.math.roundToInt
 
 class PracticeActions(
+    val onFrameSize: (IntSize) -> Unit,
+    val onSettingsOpened: () -> Unit,
     val onExit: () -> Unit,
     val onNext: () -> Unit,
     val onWarmupStep: () -> Unit,
@@ -107,7 +134,8 @@ class PracticeActions(
     val onToggleEraser: () -> Unit,
     val onEraseLastChar: () -> Unit,
     val onClearPage: () -> Unit,
-    val onStyle: (PracticeStyle) -> Unit,
+    val onPaper: (PaperType) -> Unit,
+    val onToolPosition: (ToolPosition) -> Unit,
     val onCellSize: (PracticeCellSize) -> Unit,
     val onFont: (String) -> Unit,
     val onGuideMode: (GuideMode) -> Unit,
@@ -115,84 +143,309 @@ class PracticeActions(
     val onGridType: (GridType) -> Unit,
     val onPenWidth: (Float) -> Unit,
     val onStabilization: (Float) -> Unit,
+    val onApplySettings: (UserPreferences, String) -> Unit,
 )
 
+private val SIDEBAR_WIDTH = 408.dp
+
+/** 이보다 좁으면 옆에 미리보기를 둘 자리가 없어 미리보기를 위에, 설정을 아래에 둔다. */
+private val SIDEBAR_MIN_WIDTH = 720.dp
+private const val OPEN_MILLIS = 280
+private const val CLOSE_MILLIS = 260
+
 /**
- * 연습 화면 배치. 손바닥이 화면 아래에 닿으므로 모든 버튼은 위쪽이나 왼쪽에만 둔다.
- * 채점 중에 캔버스가 움직이지 않도록 캔버스를 둘러싼 영역의 크기는 내용과 무관하게 고정한다.
+ * 연습 화면과, 오른쪽에서 밀고 들어오는 설정창.
+ * 설정을 열면 연습 화면은 가려지지 않고 왼쪽 위로 줄어든다. 줄어든 동안에는 필기를 받지 않는다.
+ *
+ * [canvas]의 두 번째 인자는 필기 입력을 받을지 여부이다.
  */
 @Composable
 fun PracticeSessionLayout(
     state: PracticeSessionUiState,
     actions: PracticeActions,
-    canvas: @Composable (Modifier) -> Unit,
+    pxPerMm: Float,
+    canvas: @Composable (Modifier, Boolean) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 600.dp
-        if (state.preferences.practiceStyle == PracticeStyle.RAIL) {
-            Row(Modifier.fillMaxSize()) {
-                Rail(state, actions, compact)
-                Column(Modifier.weight(1f)) {
-                    RailHeader(state, actions, compact)
-                    PageArea(state, canvas, Modifier.weight(1f))
-                    PalmRest()
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var confirmingClear by remember { mutableStateOf(false) }
+    val closeFocus = remember { FocusRequester() }
+    val openFocus = remember { FocusRequester() }
+    var wasOpen by remember { mutableStateOf(false) }
+
+    // 애니메이션을 끈 기기에서는 시스템 배율에 따라 바로 열리고 닫힌다.
+    val progress by animateFloatAsState(
+        targetValue = if (settingsOpen) 1f else 0f,
+        animationSpec = tween(if (settingsOpen) OPEN_MILLIS else CLOSE_MILLIS),
+        label = "settings",
+    )
+    val showsSettings = settingsOpen || progress > 0f
+
+    // 화면 쪽 뒤로 가기(연습 나가기)보다 나중에 등록되어 먼저 받는다.
+    BackHandler(enabled = settingsOpen) {
+        if (confirmingClear) confirmingClear = false else settingsOpen = false
+    }
+    LaunchedEffect(settingsOpen) {
+        if (settingsOpen) {
+            actions.onSettingsOpened()
+            runCatching { closeFocus.requestFocus() }
+        } else {
+            confirmingClear = false
+        }
+    }
+    // 줄어든 화면은 초점을 받지 않으므로 다 커진 뒤에 '화면' 버튼으로 돌려준다.
+    LaunchedEffect(showsSettings) {
+        if (!showsSettings && wasOpen) runCatching { openFocus.requestFocus() }
+        wasOpen = showsSettings
+    }
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .onSizeChanged(actions.onFrameSize),
+    ) {
+        val density = LocalDensity.current
+        val frame = PracticeFrame(constraints.maxWidth, constraints.maxHeight, density.density)
+        val wide = maxWidth >= SIDEBAR_MIN_WIDTH
+        val fullWidth = maxWidth
+        val spot = shrunkenSpot(maxWidth, maxHeight, wide)
+
+        if (showsSettings) DeskMatBackground()
+        if (showsSettings && !wide) {
+            // 좁은 화면은 설정이 전체를 덮고, 미리보기 띠 위에 줄어든 연습 화면이 올라온다.
+            PracticeSettingsPanel(
+                state = state,
+                actions = actions,
+                pxPerMm = pxPerMm,
+                confirmingClear = confirmingClear,
+                onConfirmingClearChange = { confirmingClear = it },
+                onClose = { settingsOpen = false },
+                closeFocus = closeFocus,
+                headerHeight = NARROW_HEADER,
+                horizontalPadding = 16.dp,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = progress },
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(spot.bandHeight)
+                        .background(DeskMat),
+                ) {
+                    WritingPreview(
+                        state,
+                        pxPerMm,
+                        Modifier
+                            .fillMaxSize()
+                            .padding(start = spot.left + fullWidth * spot.scale + 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+                            .background(SurfaceElevated)
+                            .padding(horizontal = 6.dp),
+                    )
                 }
             }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                TopBar(state, actions, compact)
-                if (state.preferences.practiceStyle == PracticeStyle.REVIEW_TOP &&
-                    state.currentCard !is SessionCard.WarmupCard
-                ) {
-                    ReviewPanel(state, compact)
+        }
+
+        PracticePageScreen(
+            state = state,
+            actions = actions,
+            frame = frame,
+            canvas = { canvas(it, !showsSettings) },
+            onOpenSettings = { settingsOpen = true },
+            openFocus = openFocus,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = 1f + (spot.scale - 1f) * progress
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    translationX = spot.left.toPx() * progress
+                    translationY = spot.top.toPx() * progress
+                    shadowElevation = 14.dp.toPx() * progress
                 }
-                ToolBar(state, actions)
-                HorizontalDivider(color = BorderPaper)
-                PageArea(state, canvas, Modifier.weight(1f))
+                .then(if (showsSettings) Modifier.asPicture("지금 설정이 적용된 연습 화면 전체") else Modifier)
+                .background(CanvasPaper),
+        )
+
+        if (showsSettings && wide) {
+            WritingPreviewSheet(
+                state,
+                pxPerMm,
+                Modifier
+                    .offset(y = spot.top + maxHeight * spot.scale + 32.dp)
+                    .width(maxWidth - SIDEBAR_WIDTH)
+                    .height((maxHeight * (1f - spot.scale) - spot.top - 52.dp).coerceAtLeast(0.dp))
+                    .graphicsLayer {
+                        alpha = progress
+                        translationY = (1f - progress) * 40.dp.toPx()
+                    },
+            )
+            PracticeSettingsPanel(
+                state = state,
+                actions = actions,
+                pxPerMm = pxPerMm,
+                confirmingClear = confirmingClear,
+                onConfirmingClearChange = { confirmingClear = it },
+                onClose = { settingsOpen = false },
+                closeFocus = closeFocus,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .width(SIDEBAR_WIDTH)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = (1f - progress) * size.width
+                        shadowElevation = 12.dp.toPx()
+                    },
+            )
+        }
+    }
+}
+
+private val NARROW_HEADER = 72.dp
+
+/** 줄어든 연습 화면이 놓이는 자리. */
+private class ShrunkenSpot(val left: Dp, val top: Dp, val scale: Float, val bandHeight: Dp = 0.dp)
+
+private fun shrunkenSpot(width: Dp, height: Dp, wide: Boolean): ShrunkenSpot {
+    if (!wide) {
+        val band = (height * 0.28f).coerceAtMost(272.dp)
+        val scale = minOf((band - 16.dp) / height, 0.3f)
+        return ShrunkenSpot(16.dp, NARROW_HEADER + 1.dp + 8.dp, scale, band)
+    }
+    // 아래쪽 글씨 미리보기에 화면 높이의 45% 가까이를 남긴다.
+    val scale = minOf((width - SIDEBAR_WIDTH - 40.dp) / width, 0.5f)
+    return ShrunkenSpot(20.dp, (height * 0.075f).coerceAtMost(96.dp), scale)
+}
+
+/** 눌리거나 초점을 받지 않는 그림으로 만든다. 화면 읽기에는 [description] 하나로 읽힌다. */
+private fun Modifier.asPicture(description: String): Modifier = this
+    .focusProperties { onEnter = { cancelFocusChange() } }
+    .focusGroup()
+    .clearAndSetSemantics { contentDescription = description }
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
+
+@Composable
+private fun DeskMatBackground() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(DeskMat)
+        val step = 54.dp.toPx()
+        val line = Color.White.copy(alpha = 0.13f)
+        var x = 20.dp.toPx()
+        while (x < size.width) {
+            drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            x += step
+        }
+        var y = 42.dp.toPx()
+        while (y < size.height) {
+            drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            y += step
+        }
+    }
+}
+
+/**
+ * 연습 화면 배치. 손바닥이 화면 아래에 닿으므로 모든 버튼은 위쪽이나 왼쪽에만 둔다.
+ * '화면' 버튼은 도구 위치와 상관없이 늘 오른쪽 위에 있다. 연습 면의 크기도 도구 위치와 상관없이 같다.
+ */
+@Composable
+private fun PracticePageScreen(
+    state: PracticeSessionUiState,
+    actions: PracticeActions,
+    frame: PracticeFrame,
+    canvas: @Composable (Modifier) -> Unit,
+    onOpenSettings: () -> Unit,
+    openFocus: FocusRequester,
+    modifier: Modifier,
+) {
+    val compare = state.currentCard?.usesComparePanel == true
+    val settingsButton: @Composable () -> Unit = {
+        ToolButton(
+            Icons.Default.Tune,
+            "화면",
+            onOpenSettings,
+            description = "화면 설정 열기",
+            modifier = Modifier.focusRequester(openFocus),
+        )
+    }
+    if (state.preferences.toolPosition == ToolPosition.LEFT) {
+        Row(modifier) {
+            Rail(state, actions, frame)
+            Column(Modifier.weight(1f)) {
+                RailHeader(state, actions, frame, settingsButton)
+                if (compare) ComparePanel(state, frame)
+                PageArea(state, canvas, frame, compare, Modifier.weight(1f))
                 PalmRest()
             }
+        }
+    } else {
+        Column(modifier) {
+            TopBar(state, actions, frame, settingsButton)
+            if (compare) ComparePanel(state, frame)
+            ToolBar(state, actions, frame)
+            PageArea(state, canvas, frame, compare, Modifier.weight(1f))
+            PalmRest()
         }
     }
 }
 
 @Composable
-private fun PalmRest() = Spacer(Modifier.height(24.dp))
+private fun PalmRest() = Spacer(Modifier.height(PracticeFrame.PALM_DP.dp))
 
 // region 상단·왼쪽 조작부
 
 @Composable
-private fun TopBar(state: PracticeSessionUiState, actions: PracticeActions, compact: Boolean) {
+private fun TopBar(
+    state: PracticeSessionUiState,
+    actions: PracticeActions,
+    frame: PracticeFrame,
+    settingsButton: @Composable () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(88.dp)
-            .padding(horizontal = if (compact) 8.dp else 16.dp),
+            .height(PracticeFrame.HEADER_DP.dp)
+            .padding(horizontal = if (frame.isCompact) 8.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ToolButton(Icons.Default.Close, "나가기", actions.onExit)
         HeadlineBlock(state, Modifier.weight(1f))
-        if (state.currentCard is SessionCard.WarmupCard && !compact) SkipWarmupButton(actions)
-        ToolButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            label = "이전",
-            onClick = actions.onPrevious,
-            enabled = state.cardIndex > 0,
-        )
-        NextButton(state, actions, Modifier.height(64.dp).widthIn(min = if (compact) 96.dp else 152.dp))
+        if (state.currentCard is SessionCard.WarmupCard && !frame.isCompact) SkipWarmupButton(actions)
+        PreviousButton(state, actions)
+        NextButton(state, actions, Modifier.height(64.dp).widthIn(min = if (frame.isCompact) 96.dp else 152.dp))
+        settingsButton()
     }
 }
 
 @Composable
-private fun SkipWarmupButton(actions: PracticeActions) {
-    TextButton(onClick = actions.onNext, modifier = Modifier.height(56.dp)) { Text("건너뛰기") }
-}
+private fun PreviousButton(state: PracticeSessionUiState, actions: PracticeActions) = ToolButton(
+    icon = Icons.AutoMirrored.Filled.ArrowBack,
+    label = "이전",
+    onClick = actions.onPrevious,
+    enabled = state.cardIndex > 0,
+)
 
 @Composable
-private fun NextButton(state: PracticeSessionUiState, actions: PracticeActions, modifier: Modifier) {
+private fun SkipWarmupButton(actions: PracticeActions) {
+    TextButton(onClick = actions.onNext, shape = PilsaShape, modifier = Modifier.height(56.dp)) { Text("건너뛰기") }
+}
+
+/** 상단에서는 '다음' 옆에, 왼쪽 막대에서는 '다음' 위에 화살표를 둔다. */
+@Composable
+private fun NextButton(
+    state: PracticeSessionUiState,
+    actions: PracticeActions,
+    modifier: Modifier,
+    stacked: Boolean = false,
+) {
     val isWarmup = state.currentCard is SessionCard.WarmupCard
     val label = when {
-        isWarmup && state.warmupCompleted -> "연습 시작"
+        isWarmup && state.warmupCompleted -> if (stacked) "시작" else "연습 시작"
         isWarmup && state.isLastWarmupPattern -> "마치기"
         isWarmup -> "다음 선"
         state.isLastPage -> "리포트"
@@ -201,13 +454,24 @@ private fun NextButton(state: PracticeSessionUiState, actions: PracticeActions, 
     Button(
         onClick = if (isWarmup) actions.onWarmupStep else actions.onNext,
         enabled = state.cards.isNotEmpty(),
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        shape = PilsaShape,
+        contentPadding = PaddingValues(horizontal = if (stacked) 4.dp else 12.dp),
         modifier = modifier,
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.width(6.dp))
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(22.dp))
+        val text: @Composable () -> Unit = { Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+        val arrow: @Composable () -> Unit = {
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(24.dp))
+        }
+        if (stacked) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                text()
+                arrow()
+            }
+        } else {
+            text()
+            Spacer(Modifier.width(8.dp))
+            arrow()
+        }
     }
 }
 
@@ -217,23 +481,34 @@ private fun HeadlineBlock(state: PracticeSessionUiState, modifier: Modifier = Mo
         Text(
             text = state.headline,
             style = MaterialTheme.typography.titleMedium,
-            color = InkNavy,
+            color = InkPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         StatusLine(state)
-        LinearProgressIndicator(
-            progress = {
-                if (state.cards.isEmpty()) 0f else (state.visibleCards.last + 1f) / state.cards.size
-            },
-            color = InkNavy,
-            trackColor = BorderPaper,
-            drawStopIndicator = {},
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp)),
-        )
+        CardProgress(state)
+    }
+}
+
+/** 카드 한 장이 한 칸인 진행 막대. */
+@Composable
+private fun CardProgress(state: PracticeSessionUiState) {
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clearAndSetSemantics {},
+    ) {
+        val count = state.cards.size.coerceAtLeast(1)
+        val gap = 3.dp.toPx()
+        val width = (size.width - gap * (count - 1)) / count
+        repeat(count) { i ->
+            drawRect(
+                color = if (i <= state.visibleCards.last) PrintGreen else PrintLineFaint,
+                topLeft = Offset(i * (width + gap), 0f),
+                size = Size(width, size.height),
+            )
+        }
     }
 }
 
@@ -243,15 +518,16 @@ private fun StatusLine(state: PracticeSessionUiState) {
     val notice = state.noticeMessage
     val (text, color) = when {
         notice != null -> notice to when (state.noticeTone) {
-            SessionNoticeTone.POSITIVE -> ScoreGoodText
-            SessionNoticeTone.WARNING -> ScoreWarnText
-            SessionNoticeTone.INFO -> InkNavy
+            SessionNoticeTone.POSITIVE -> ScoreGood
+            SessionNoticeTone.WARNING -> CoachRed
+            SessionNoticeTone.INFO -> PrintGreen
         }
-        state.isManualEraserMode -> "지우개 · 획을 문질러 지우세요" to InkNavy
+        state.isManualEraserMode -> "지우개 · 획을 문질러 지우세요" to PrintGreen
         state.isLoadingGuide -> "가이드를 준비하고 있어요" to MaterialTheme.colorScheme.onSurfaceVariant
-        state.hasFallbackGlyph -> "이 폰트에 없는 글자는 마루 부리로 보여요" to ScoreWarnText
+        state.hasFallbackGlyph -> "이 폰트에 없는 글자는 마루 부리로 보여요" to CoachRed
         else -> buildString {
             append(state.progressText)
+            (state.currentCard as? SessionCard.SingleCharCard)?.layout?.reason?.let { append(" · $it") }
             if (state.comboCount >= 2) append(" · ${state.comboCount}연속 좋아요")
         } to MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -272,34 +548,67 @@ private val PracticeSessionUiState.progressText: String
         return "$shown / ${cards.size}"
     }
 
+/** 연습 중 자주 바꾸는 글씨 크기만 도구 줄에 따로 둔다. */
 @Composable
-private fun ToolBar(state: PracticeSessionUiState, actions: PracticeActions) {
+private fun QuickSizeSwitch(state: PracticeSessionUiState, actions: PracticeActions, compact: Boolean = false) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(76.dp)
-            .background(SurfaceWarm)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier
+            .width(if (compact) 168.dp else 216.dp)
+            .height(52.dp)
+            .clip(PilsaShape)
+            .border(1.dp, PrintIcon, PilsaShape)
+            .selectableGroup()
+            .semantics { contentDescription = "글씨 크기" },
     ) {
+        PracticeCellSize.entries.forEach { size ->
+            val selected = size == state.preferences.practiceCellSize
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(if (selected) InkPrimary else SurfaceElevated)
+                    .selectable(selected, role = Role.RadioButton) { actions.onCellSize(size) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    size.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) SurfaceElevated else InkPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolBar(state: PracticeSessionUiState, actions: PracticeActions, frame: PracticeFrame) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(PracticeFrame.TOOLBAR_DP.dp)
+            .background(SurfaceTint),
+    ) {
+        HorizontalDivider(color = PrintLine)
         Row(
             modifier = Modifier
                 .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .fillMaxWidth()
+                .padding(horizontal = if (frame.isCompact) 8.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            EditTools(state, actions)
-        }
-        Spacer(Modifier.width(12.dp))
-        if (state.currentCard !is SessionCard.WarmupCard) {
-            CellSizePicker(
-                selected = state.preferences.practiceCellSize,
-                onSelect = actions.onCellSize,
-                modifier = Modifier.width(216.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EditTools(state, actions)
+            }
             Spacer(Modifier.width(8.dp))
+            if (state.currentCard !is SessionCard.WarmupCard) QuickSizeSwitch(state, actions, frame.isCompact)
         }
-        SettingsMenu(state, actions)
+        HorizontalDivider(color = PrintLine)
     }
 }
 
@@ -333,7 +642,7 @@ private fun EditTools(state: PracticeSessionUiState, actions: PracticeActions) {
     }
 }
 
-/** 펜을 쥔 채로도 누르기 쉬운 64dp 도구 버튼. */
+/** 펜을 쥔 채로도 누르기 쉬운 64dp 도구 버튼. 테두리를 두지 않아 '다음'만 도드라진다. */
 @Composable
 private fun ToolButton(
     icon: ImageVector,
@@ -345,16 +654,15 @@ private fun ToolButton(
     description: String = label,
 ) {
     val content = when {
-        !enabled -> InkPrimary.copy(alpha = 0.38f)
+        !enabled -> InkPrimary.copy(alpha = 0.45f)
         selected -> SurfaceElevated
-        else -> InkNavy
+        else -> InkPrimary
     }
     Surface(
         onClick = onClick,
         enabled = enabled,
-        color = if (selected) InkNavy else SurfaceElevated,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, if (selected) InkNavy else BorderPaper),
+        color = if (selected) InkPrimary else Color.Transparent,
+        shape = PilsaShape,
         modifier = modifier
             .size(64.dp)
             .semantics {
@@ -364,7 +672,7 @@ private fun ToolButton(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
         ) {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(24.dp))
             Text(label, style = MaterialTheme.typography.labelSmall, color = content, maxLines = 1)
@@ -373,62 +681,32 @@ private fun ToolButton(
 }
 
 @Composable
-private fun Rail(state: PracticeSessionUiState, actions: PracticeActions, compact: Boolean) {
-    val width = if (compact) 80.dp else 108.dp
-    Column(
-        modifier = Modifier
-            .width(width)
+private fun Rail(state: PracticeSessionUiState, actions: PracticeActions, frame: PracticeFrame) {
+    Row(
+        Modifier
+            .width(frame.railDp.dp)
             .fillMaxHeight()
-            .background(SurfaceWarm)
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .background(SurfaceTint),
     ) {
-        ToolButton(Icons.Default.Close, "나가기", actions.onExit)
-        Spacer(Modifier.height(4.dp))
-        RailNextButton(state, actions)
-        ToolButton(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            "이전",
-            actions.onPrevious,
-            enabled = state.cardIndex > 0,
-        )
-        if (state.currentCard is SessionCard.WarmupCard) SkipWarmupButton(actions)
-        HorizontalDivider(color = BorderPaper, modifier = Modifier.padding(vertical = 4.dp))
-        EditTools(state, actions)
-        SettingsMenu(state, actions)
-        HorizontalDivider(color = BorderPaper, modifier = Modifier.padding(vertical = 4.dp))
-        CardStepper(state)
-    }
-}
-
-@Composable
-private fun RailNextButton(state: PracticeSessionUiState, actions: PracticeActions) {
-    val isWarmup = state.currentCard is SessionCard.WarmupCard
-    Button(
-        onClick = if (isWarmup) actions.onWarmupStep else actions.onNext,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(88.dp),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(26.dp))
-            Text(
-                text = when {
-                    isWarmup && state.warmupCompleted -> "시작"
-                    isWarmup && state.isLastWarmupPattern -> "마치기"
-                    isWarmup -> "다음 선"
-                    state.isLastPage -> "리포트"
-                    else -> "다음"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 12.dp, horizontal = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ToolButton(Icons.Default.Close, "나가기", actions.onExit)
+            NextButton(state, actions, Modifier.fillMaxWidth().height(88.dp), stacked = true)
+            PreviousButton(state, actions)
+            if (state.currentCard is SessionCard.WarmupCard) SkipWarmupButton(actions)
+            HorizontalDivider(color = PrintLine)
+            EditTools(state, actions)
+            HorizontalDivider(color = PrintLine)
+            CardStepper(state)
         }
+        VerticalDivider(color = PrintLine)
     }
 }
 
@@ -452,16 +730,14 @@ private fun CardStepper(state: PracticeSessionUiState) {
                 fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     current -> SurfaceElevated
-                    i < state.cardIndex -> InkPrimary.copy(alpha = 0.55f)
-                    else -> InkNavy
+                    else -> TextMuted
                 },
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (current) InkNavy else SurfaceWarm)
+                    .background(if (current) InkPrimary else SurfaceTint)
                     .padding(vertical = 7.dp),
             )
         }
@@ -469,24 +745,23 @@ private fun CardStepper(state: PracticeSessionUiState) {
 }
 
 @Composable
-private fun RailHeader(state: PracticeSessionUiState, actions: PracticeActions, compact: Boolean) {
-    val isWarmup = state.currentCard is SessionCard.WarmupCard
+private fun RailHeader(
+    state: PracticeSessionUiState,
+    actions: PracticeActions,
+    frame: PracticeFrame,
+    settingsButton: @Composable () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(152.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .height(PracticeFrame.HEADER_DP.dp)
+            .padding(start = 16.dp, end = if (frame.isCompact) 8.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (!isWarmup && !compact) ComparisonTile(state, Modifier.fillMaxHeight())
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HeadlineBlock(state)
-            if (!isWarmup) FeedbackText(state, showLegend = !compact)
-        }
-        if (!isWarmup && !compact) {
-            CellSizePicker(state.preferences.practiceCellSize, actions.onCellSize, Modifier.width(204.dp))
-        }
+        HeadlineBlock(state, Modifier.weight(1f))
+        if (state.currentCard !is SessionCard.WarmupCard && !frame.isCompact) QuickSizeSwitch(state, actions)
+        settingsButton()
     }
 }
 
@@ -495,9 +770,9 @@ private fun RailHeader(state: PracticeSessionUiState, actions: PracticeActions, 
 // region 피드백
 
 private fun scoreColor(score: Float) = when {
-    score >= 80f -> ScoreGoodText
-    score < ScoringEngine.RETRY_THRESHOLD -> ScoreWarnText
-    else -> InkNavy
+    score >= 80f -> ScoreGood
+    score < ScoringEngine.RETRY_THRESHOLD -> CoachRed
+    else -> PrintGreen
 }
 
 /** 본보기 위에 방금 쓴 글자를 겹쳐 크게 보여준다. */
@@ -505,13 +780,13 @@ private fun scoreColor(score: Float) = when {
 private fun ComparisonTile(state: PracticeSessionUiState, modifier: Modifier, showInk: Boolean = true) {
     val focused = state.focused?.takeIf { showInk }
     val char = state.focused?.result?.targetChar ?: state.slots.firstOrNull()?.targetChar
-    val typeface = char?.let { state.fallbackTypefaces[it] }
+    val typeface = state.pinnedGlyphs[state.focused?.slotIndex]?.typeface ?: char?.let { state.fallbackTypefaces[it] }
     Canvas(
         modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(PilsaShape)
             .background(SurfaceElevated)
-            .border(1.dp, BorderPaper, RoundedCornerShape(12.dp))
+            .border(1.dp, PrintLine, PilsaShape)
             .semantics {
                 contentDescription = when {
                     focused != null -> "방금 쓴 $char 확대"
@@ -522,7 +797,7 @@ private fun ComparisonTile(state: PracticeSessionUiState, modifier: Modifier, sh
     ) {
         val r = CellRect(0f, 0f, size.width, size.height)
         if (char != null && typeface != null) {
-            drawFontGlyph(char, typeface, r, InkNavy.copy(alpha = if (focused != null) 0.22f else 0.9f))
+            drawFontGlyph(char, typeface, r, PrintGreen.copy(alpha = if (focused != null) 0.22f else 0.9f))
         }
         if (focused != null) {
             val path = Path()
@@ -571,29 +846,30 @@ private fun FeedbackText(state: PracticeSessionUiState, showLegend: Boolean) {
         Text(
             text = overlay.legend,
             style = MaterialTheme.typography.labelSmall,
-            color = ScoreWarnText,
+            color = CoachRed,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** 확대 그림에 겹친 주황색 표시의 뜻. */
+/** 확대 그림에 겹친 빨간색 표시의 뜻. */
 private val WeakOverlay.legend: String
     get() = when (this) {
-        is WeakOverlay.ZoneHighlightRect -> "주황색 상자 · 크기나 비중을 고칠 부분"
-        is WeakOverlay.CentroidArrow -> "주황색 화살표 · 글자를 옮길 방향"
-        is WeakOverlay.BoundsComparison -> "주황색 네모 · 내 글자 크기, 남색 점선 · 목표 크기"
-        is WeakOverlay.ShapeMismatchPoints -> "주황색 점 · 본보기와 모양이 다른 부분"
-        is WeakOverlay.TiltAxisLine -> "주황색 선 · 내 글자의 기울기"
+        is WeakOverlay.ZoneHighlightRect -> "빨간색 상자 · 크기나 비중을 고칠 부분"
+        is WeakOverlay.CentroidArrow -> "빨간색 화살표 · 글자를 옮길 방향"
+        is WeakOverlay.BoundsComparison -> "빨간색 네모 · 내 글자 크기, 초록 점선 · 목표 크기"
+        is WeakOverlay.ShapeMismatchPoints -> "빨간색 점 · 본보기와 모양이 다른 부분"
+        is WeakOverlay.TiltAxisLine -> "빨간색 선 · 내 글자의 기울기"
     }
 
 @Composable
-private fun ReviewPanel(state: PracticeSessionUiState, compact: Boolean) {
+private fun ComparePanel(state: PracticeSessionUiState, frame: PracticeFrame) {
+    val compact = frame.isCompact
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact) 152.dp else 224.dp)
+            .height(frame.compareDp.dp)
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -618,7 +894,7 @@ private fun ReviewPanel(state: PracticeSessionUiState, compact: Boolean) {
 @Composable
 private fun MetricBar(metric: ScoringMetric, value: Float, result: CharacterScoreResult) {
     val weak = result.weakMetric == metric
-    val color = if (weak) ScoreWarnText else InkNavy
+    val color = if (weak) CoachRed else PrintGreen
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = metric.shortLabel,
@@ -628,13 +904,13 @@ private fun MetricBar(metric: ScoringMetric, value: Float, result: CharacterScor
         )
         LinearProgressIndicator(
             progress = { (value / 100f).coerceIn(0f, 1f) },
-            color = if (weak) ScoreWarn else InkNavy,
-            trackColor = BorderPaper,
+            color = if (weak) ScoreWarn else PrintGreen,
+            trackColor = PrintLine,
             drawStopIndicator = {},
             modifier = Modifier
                 .weight(1f)
                 .height(5.dp)
-                .clip(RoundedCornerShape(3.dp)),
+                .clip(PilsaShape),
         )
         Text(
             text = "${value.roundToInt()}",
@@ -650,11 +926,28 @@ private fun MetricBar(metric: ScoringMetric, value: Float, result: CharacterScor
 
 // region 연습 면
 
+/** 연습 면은 도구 위치와 상관없이 같은 크기로 두고 남는 자리의 가운데에 놓는다. */
 @Composable
-private fun PageArea(state: PracticeSessionUiState, canvas: @Composable (Modifier) -> Unit, modifier: Modifier) {
-    Box(modifier.fillMaxWidth()) {
-        canvas(Modifier.fillMaxSize())
-        PageAnnotations(state)
+private fun PageArea(
+    state: PracticeSessionUiState,
+    canvas: @Composable (Modifier) -> Unit,
+    frame: PracticeFrame,
+    compare: Boolean,
+    modifier: Modifier,
+) {
+    val density = LocalDensity.current
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val size = with(density) {
+            Modifier.size(frame.pageWidthPx.toDp(), frame.pageHeightPx(compare).coerceAtLeast(0f).toDp())
+        }
+        if (state.currentCard is SessionCard.WarmupCard) {
+            canvas(Modifier.fillMaxSize())
+        } else {
+            Box(size) {
+                canvas(Modifier.fillMaxSize())
+                PageAnnotations(state)
+            }
+        }
     }
 }
 
@@ -667,7 +960,10 @@ private fun PageAnnotations(state: PracticeSessionUiState) {
         page.blocks.forEach { block ->
             val rect = block.modelRect ?: return@forEach
             val char = block.modelChar ?: return@forEach
-            state.fallbackTypefaces[char]?.let { drawFontGlyph(char, it, rect, InkNavy.copy(alpha = 0.92f)) }
+            // 이미 쓴 카드의 본보기는 쓸 때 고른 글씨체로 남긴다.
+            val pinned = page.slots.firstOrNull { it.cardIndex == block.cardIndex && it.index in state.pinnedGlyphs }
+            val typeface = if (pinned != null) state.pinnedGlyphs[pinned.index]?.typeface else state.fallbackTypefaces[char]
+            typeface?.let { drawFontGlyph(char, it, rect, PrintGreen.copy(alpha = 0.92f)) }
         }
     }
     page.stageLabels.forEach { label ->
@@ -679,36 +975,30 @@ private fun PageAnnotations(state: PracticeSessionUiState) {
             modifier = Modifier.offset { IntOffset(label.x.roundToInt(), (label.y + 5.dp.toPx()).roundToInt()) },
         )
     }
-    val style = state.preferences.practiceStyle
-    if (style != PracticeStyle.WORKBOOK && style != PracticeStyle.NOTEBOOK) return
-    page.blocks.forEach { block ->
+    page.blocks.filter { it.labelHeight > 0f }.forEach { block ->
         val card = state.cards.getOrNull(block.cardIndex) ?: return@forEach
+        val title = card.title.takeIf { page.blocks.size > 1 && card !is SessionCard.SingleCharCard }
         val feedback = state.feedback[block.cardIndex]
-        val inNotebook = style == PracticeStyle.NOTEBOOK
-        if (inNotebook && feedback == null) return@forEach
-        val left = if (inNotebook) block.writingLeft else block.left
-        val width = with(density) { (block.right - left).toDp() }
+        // 좁은 화면에서는 구조 이름보다 조언이 온전히 보이는 것이 먼저다.
+        val roomy = with(density) { (block.right - block.left).toDp() } >= 480.dp
+        val caption = card.caption.takeIf { roomy || feedback == null }.orEmpty()
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, if (inNotebook) Alignment.End else Alignment.Start),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .offset { IntOffset(left.roundToInt(), block.top.roundToInt()) }
-                .width(width)
-                .height(if (inNotebook) 22.dp else 28.dp),
+                .offset { IntOffset(block.left.roundToInt(), block.top.roundToInt()) }
+                .width(with(density) { (block.right - block.left).toDp() })
+                .height(with(density) { block.labelHeight.toDp() }),
         ) {
-            if (!inNotebook) {
-                Text(
-                    text = listOf(card.title.takeIf { page.blocks.size > 1 && card !is SessionCard.SingleCharCard }.orEmpty(), card.caption)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            if (feedback != null) FeedbackLine(feedback, card)
+            Text(
+                text = listOfNotNull(title, caption).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            feedback?.let { FeedbackLine(it, card) }
         }
     }
 }
@@ -735,133 +1025,6 @@ private fun FeedbackLine(feedback: CardFeedback, card: SessionCard) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-}
-
-// endregion
-
-// region 화면 설정 팝오버
-
-@Composable
-private fun SettingsMenu(state: PracticeSessionUiState, actions: PracticeActions) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        ToolButton(Icons.Default.Tune, "화면", { expanded = true }, description = "화면과 펜 설정")
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            containerColor = SurfaceElevated,
-            modifier = Modifier.width(420.dp),
-        ) {
-            PracticeSettingsContent(state, actions, onDone = { expanded = false })
-        }
-    }
-}
-
-@Composable
-internal fun PracticeSettingsContent(state: PracticeSessionUiState, actions: PracticeActions, onDone: () -> Unit) {
-    val prefs = state.preferences
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        MenuTitle("화면 스타일")
-        PracticeStylePicker(prefs.practiceStyle, actions.onStyle)
-        MenuTitle("칸 크기")
-        CellSizePicker(prefs.practiceCellSize, actions.onCellSize, Modifier.fillMaxWidth(), showMillimeters = true)
-        MenuTitle("펜 굵기 (mm)")
-        PenWidthPicker(prefs.penWidthMm, actions.onPenWidth, Modifier.fillMaxWidth())
-        HorizontalDivider(color = BorderPaper)
-        MenuTitle("글씨체")
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            state.fonts.forEach { font ->
-                MenuChip(font.displayName.substringBefore(" ("), font.id == state.selectedFont?.id) {
-                    actions.onFont(font.id)
-                }
-            }
-        }
-        MenuTitle("가이드")
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MenuChip("중심선", prefs.guideMode == GuideMode.SKELETON) { actions.onGuideMode(GuideMode.SKELETON) }
-            MenuChip("원본 옅게", prefs.guideMode == GuideMode.ORIGINAL_FAINT) {
-                actions.onGuideMode(GuideMode.ORIGINAL_FAINT)
-            }
-            MenuChip("4분할", prefs.gridType == GridType.QUAD) { actions.onGridType(GridType.QUAD) }
-            MenuChip("9분할", prefs.gridType == GridType.NINE) { actions.onGridType(GridType.NINE) }
-        }
-        MenuSlider(
-            "가이드 진하기 · ${(prefs.guideOpacity * 100).roundToInt()}%",
-            prefs.guideOpacity,
-            UserPreferences.MIN_GUIDE_OPACITY..UserPreferences.MAX_GUIDE_OPACITY,
-            actions.onGuideOpacity,
-        )
-        MenuSlider(
-            "획 보정 · ${(prefs.stabilizationRatio * 100).roundToInt()}%",
-            prefs.stabilizationRatio,
-            0f..1f,
-            actions.onStabilization,
-        )
-        OutlinedButton(
-            onClick = {
-                actions.onClearPage()
-                onDone()
-            },
-            enabled = state.strokes.isNotEmpty(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 52.dp),
-        ) {
-            Icon(Icons.Default.DeleteOutline, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("이 장 모두 지우기")
-        }
-    }
-}
-
-@Composable
-private fun MenuTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = InkNavy)
-}
-
-@Composable
-private fun MenuChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = InkNavy,
-            selectedLabelColor = SurfaceElevated,
-        ),
-    )
-}
-
-@Composable
-private fun MenuSlider(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onChange: (Float) -> Unit,
-) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = range,
-            colors = SliderDefaults.colors(
-                thumbColor = InkNavy,
-                activeTrackColor = InkNavy,
-                inactiveTrackColor = BorderPaper,
-            ),
-            modifier = Modifier.semantics { contentDescription = label },
-        )
-    }
 }
 
 // endregion

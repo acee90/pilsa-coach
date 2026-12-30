@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
@@ -40,14 +39,15 @@ import com.pilsacoach.app.core.database.BeforeAfterPair
 import com.pilsacoach.app.core.ink.CellRect
 import com.pilsacoach.app.core.ink.PilsaBrushFactory
 import com.pilsacoach.app.core.ink.StrokeCodec
-import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.ScoreGood
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.SurfaceElevated
+import com.pilsacoach.app.ui.theme.TextMuted
 import kotlin.math.roundToInt
 
 /**
@@ -63,7 +63,7 @@ fun BeforeAfterStrokeCard(
     val deltaColor = when {
         delta > 0.5f -> ScoreGood
         delta < -0.5f -> ScoreWarn
-        else -> GuideMuted
+        else -> TextMuted
     }
     val deltaText = when {
         delta > 0.5f -> "+${delta.roundToInt()}점"
@@ -73,8 +73,8 @@ fun BeforeAfterStrokeCard(
 
     Surface(
         color = SurfaceElevated,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, BorderPaper),
+        shape = PilsaShape,
+        border = BorderStroke(1.dp, PrintLine),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -94,19 +94,19 @@ fun BeforeAfterStrokeCard(
                         text = pair.targetChar,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = InkNavy,
+                        color = PrintGreen,
                     )
                     pair.structureType?.let {
                         Text(
                             text = it.displayName,
                             style = MaterialTheme.typography.labelSmall,
-                            color = GuideMuted,
+                            color = TextMuted,
                         )
                     }
                 }
                 Surface(
                     color = deltaColor.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = PilsaShape,
                 ) {
                     Text(
                         text = deltaText,
@@ -130,7 +130,7 @@ fun BeforeAfterStrokeCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = GuideMuted,
+                    tint = TextMuted,
                     modifier = Modifier.size(20.dp),
                 )
                 StrokeThumbnail(
@@ -171,13 +171,13 @@ private fun StrokeThumbnail(
         Box(
             modifier = Modifier
                 .size(thumbDp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(PilsaShape)
                 .background(CanvasPaper)
-                .border(1.dp, BorderPaper, RoundedCornerShape(10.dp)),
+                .border(1.dp, PrintLine, PilsaShape),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                val gridColor = GuideMuted.copy(alpha = 0.25f)
+                val gridColor = TextMuted.copy(alpha = 0.25f)
                 drawLine(
                     color = gridColor,
                     start = Offset(size.width * 0.5f, 0f),
@@ -207,7 +207,7 @@ private fun StrokeThumbnail(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = GuideMuted,
+            color = TextMuted,
         )
     }
 }

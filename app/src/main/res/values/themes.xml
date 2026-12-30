@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.PilsaCoach" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/canvas_paper</item>
-        <item name="android:statusBarColor">@color/surface_warm</item>
+        <item name="android:statusBarColor">@color/canvas_paper</item>
         <item name="android:navigationBarColor">@color/canvas_paper</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>

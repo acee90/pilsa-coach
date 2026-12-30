@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,15 +49,20 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.ui.practice.CellSizePicker
+import com.pilsacoach.app.ui.practice.PaperPicker
 import com.pilsacoach.app.ui.practice.PenWidthPicker
-import com.pilsacoach.app.ui.practice.PracticeStylePicker
-import com.pilsacoach.app.ui.theme.BorderPaper
+import com.pilsacoach.app.ui.practice.SettingField
+import com.pilsacoach.app.ui.practice.ToolPositionPicker
+import com.pilsacoach.app.ui.practice.penWidthHint
+import com.pilsacoach.app.ui.practice.pxPerMm
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 
 @Composable
 fun SettingsScreen(
@@ -66,6 +71,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val metrics = LocalContext.current.resources.displayMetrics
     var showLicenseDialog by remember { mutableStateOf(false) }
 
     val fontPicker = rememberLauncherForActivityResult(
@@ -100,46 +106,48 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "뒤로가기",
-                        tint = InkNavy,
+                        tint = PrintGreen,
                     )
                 }
                 Text(
                     text = "설정 및 폰트 관리",
                     style = MaterialTheme.typography.titleLarge,
-                    color = InkNavy,
+                    color = PrintGreen,
                 )
             }
 
-            // 연습 화면 스타일과 글씨 크기
+            // 연습 화면 (연습 중 '화면' 버튼에서도 같은 값을 바꾼다)
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = CanvasPaper,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Text("연습 화면", style = MaterialTheme.typography.titleMedium)
-                    PracticeStylePicker(uiState.practiceStyle, viewModel::setPracticeStyle)
-                    Text("칸 크기", style = MaterialTheme.typography.labelMedium)
-                    CellSizePicker(
-                        selected = uiState.practiceCellSize,
-                        onSelect = viewModel::setPracticeCellSize,
-                        showMillimeters = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text("펜 굵기 (mm)", style = MaterialTheme.typography.labelMedium)
-                    PenWidthPicker(uiState.penWidthMm, viewModel::setPenWidthMm, Modifier.fillMaxWidth())
+                    Text("연습 화면", style = MaterialTheme.typography.titleLarge)
+                    SettingField("노트", uiState.paperType.hint) {
+                        PaperPicker(uiState.paperType, viewModel::setPaperType)
+                    }
+                    SettingField("도구 위치", uiState.toolPosition.hint) {
+                        ToolPositionPicker(uiState.toolPosition, viewModel::setToolPosition)
+                    }
+                    SettingField("글씨 크기", uiState.practiceCellSize.hint) {
+                        CellSizePicker(uiState.practiceCellSize, viewModel::setPracticeCellSize)
+                    }
+                    SettingField("펜 굵기 (mm)", penWidthHint(uiState.penWidthMm)) {
+                        PenWidthPicker(uiState.penWidthMm, viewModel::setPenWidthMm, pxPerMm(metrics))
+                    }
                 }
             }
 
             // 개인 폰트 불러오기 (Android SAF)
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -150,7 +158,7 @@ fun SettingsScreen(
                     Text(
                         text = "기기에 저장된 TTF/OTF 파일을 앱 내부로 복사해 실시간 중심선 가이드와 함께 연습할 수 있습니다. (최대 30MB, 한글 글리프 포함)",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     Button(
                         onClick = {
@@ -164,7 +172,8 @@ fun SettingsScreen(
                             )
                         },
                         enabled = !uiState.isImporting,
-                        colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
+                        shape = PilsaShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                     ) {
                         Icon(imageVector = Icons.Default.UploadFile, contentDescription = null)
                         Spacer(modifier = Modifier.padding(4.dp))
@@ -175,12 +184,12 @@ fun SettingsScreen(
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = InkNavy,
+                            color = PrintGreen,
                         )
                     }
 
                     if (uiState.userFonts.isNotEmpty()) {
-                        HorizontalDivider(color = BorderPaper)
+                        HorizontalDivider(color = PrintLine)
                         Text("불러온 폰트 목록", style = MaterialTheme.typography.labelMedium)
                         uiState.userFonts.forEach { font ->
                             Row(
@@ -196,7 +205,7 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = Icons.Default.DeleteOutline,
                                         contentDescription = "삭제",
-                                        tint = GuideMuted,
+                                        tint = TextMuted,
                                     )
                                 }
                             }
@@ -207,9 +216,9 @@ fun SettingsScreen(
 
             // 하루 목표 할당량 & 초기 진단 다시 하기
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -220,7 +229,7 @@ fun SettingsScreen(
                     Text(
                         text = "타이머 압박 없이 매일 편안하게 마칠 수 있는 카드 분량으로 구성됩니다.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(5, 10, 15).forEach { minutes ->
@@ -229,13 +238,13 @@ fun SettingsScreen(
                                 onClick = { viewModel.setDailyTargetMinutes(minutes) },
                                 label = { Text("${minutes}분 코스") },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = InkNavy,
+                                    selectedContainerColor = InkPrimary,
                                     selectedLabelColor = SurfaceElevated,
                                 ),
                             )
                         }
                     }
-                    HorizontalDivider(color = BorderPaper)
+                    HorizontalDivider(color = PrintLine)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,14 +255,15 @@ fun SettingsScreen(
                             Text(
                                 text = "비포/애프터 비교 기준선을 새로 측정하고 싶을 때 다시 진행할 수 있어요.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GuideMuted,
+                                color = TextMuted,
                             )
                         }
                         OutlinedButton(
                             onClick = onRetakeDiagnostic,
-                            border = BorderStroke(1.dp, BorderPaper),
+                            shape = PilsaShape,
+                            border = BorderStroke(1.dp, PrintLine),
                         ) {
-                            Text("다시 하기", color = InkNavy)
+                            Text("다시 하기", color = PrintGreen)
                         }
                     }
                 }
@@ -261,9 +271,9 @@ fun SettingsScreen(
 
             // 입력 설정 (개발/테스트용 손가락 필기 허용)
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -279,22 +289,22 @@ fun SettingsScreen(
                         Text(
                             text = "기본값은 S펜 전용(팜 리젝션)입니다. 에뮬레이터나 손가락으로 테스트할 때만 켜세요.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GuideMuted,
+                            color = TextMuted,
                         )
                     }
                     Switch(
                         checked = uiState.allowFingerTesting,
                         onCheckedChange = viewModel::setAllowFingerTesting,
-                        colors = SwitchDefaults.colors(checkedTrackColor = InkNavy),
+                        colors = SwitchDefaults.colors(checkedTrackColor = PrintGreen),
                     )
                 }
             }
 
             // SIL OFL 라이선스 고지
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -303,15 +313,16 @@ fun SettingsScreen(
                 ) {
                     Text("오픈소스 폰트 라이선스 (SIL OFL)", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "내장 폰트 4종(마루 부리 · 나눔바른펜 · 나눔손글씨 펜 · 고운돋움)은 SIL OFL 1.1 라이선스를 따릅니다.",
+                        text = "내장 폰트 5종(마루 부리 · 나눔바른펜 · 나눔손글씨 펜 · 고운돋움 · 메뉴용 Gothic A1)은 SIL OFL 1.1 라이선스를 따릅니다.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     OutlinedButton(
                         onClick = { showLicenseDialog = true },
-                        border = BorderStroke(1.dp, BorderPaper),
+                        shape = PilsaShape,
+                        border = BorderStroke(1.dp, PrintLine),
                     ) {
-                        Text("라이선스 전문 보기", color = InkNavy)
+                        Text("라이선스 전문 보기", color = PrintGreen)
                     }
                 }
             }
@@ -336,7 +347,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLicenseDialog = false }) {
-                    Text("닫기", color = InkNavy)
+                    Text("닫기", color = PrintGreen)
                 }
             },
         )

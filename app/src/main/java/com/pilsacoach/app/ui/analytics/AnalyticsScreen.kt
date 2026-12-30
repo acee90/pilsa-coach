@@ -39,15 +39,16 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pilsacoach.app.core.hangul.HangulStructureType
-import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.ScoreGood
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,13 +87,13 @@ fun AnalyticsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "뒤로가기",
-                        tint = InkNavy,
+                        tint = PrintGreen,
                     )
                 }
                 Text(
                     text = "약점 분석 대시보드",
                     style = MaterialTheme.typography.titleLarge,
-                    color = InkNavy,
+                    color = PrintGreen,
                 )
             }
 
@@ -108,7 +109,7 @@ fun AnalyticsScreen(
                     onClick = { viewModel.selectFontFilter(null) },
                     label = { Text("전체 폰트 (EMA)") },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = InkNavy,
+                        selectedContainerColor = InkPrimary,
                         selectedLabelColor = SurfaceElevated,
                     ),
                 )
@@ -118,7 +119,7 @@ fun AnalyticsScreen(
                         onClick = { viewModel.selectFontFilter(font.id) },
                         label = { Text(font.displayName.substringBefore(" (")) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = InkNavy,
+                            selectedContainerColor = InkPrimary,
                             selectedLabelColor = SurfaceElevated,
                         ),
                     )
@@ -127,9 +128,9 @@ fun AnalyticsScreen(
 
             // 한글 6대 조합 구조 히트맵 / 점수 카드
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -138,9 +139,9 @@ fun AnalyticsScreen(
                 ) {
                     Text("한글 6대 조합 구조 분석", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "③번 빈 칸(자력 쓰기) · 단어 · 문장 점수가 누적됩니다. 약한 조합을 바로 집중 연습해보세요.",
+                        text = "가이드 없이 혼자 쓴 글자 · 단어 · 문장 점수가 누적됩니다. 약한 조합을 바로 집중 연습해보세요.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     uiState.structureItems.forEach { item ->
                         StructureScoreCard(
@@ -156,9 +157,9 @@ fun AnalyticsScreen(
 
             // 초성 · 중성 · 받침 취약 순위
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -178,7 +179,7 @@ fun AnalyticsScreen(
                                     onClick = { viewModel.selectJamoCategory(cat) },
                                     label = { Text(cat.label) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = InkNavy,
+                                        selectedContainerColor = InkPrimary,
                                         selectedLabelColor = SurfaceElevated,
                                     ),
                                 )
@@ -191,14 +192,14 @@ fun AnalyticsScreen(
                         Text(
                             text = "아직 누적된 ${uiState.selectedJamoCategory.label} 기록이 없어요. 연습 후 채점하면 자동으로 집계됩니다.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GuideMuted,
+                            color = TextMuted,
                         )
                     } else {
                         list.take(10).forEachIndexed { index, rank ->
                             val color = when {
                                 rank.emaScore >= 80f -> ScoreGood
                                 rank.emaScore < 65f -> ScoreWarn
-                                else -> InkNavy
+                                else -> PrintGreen
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -208,7 +209,7 @@ fun AnalyticsScreen(
                                 Text(
                                     text = "${index + 1}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = GuideMuted,
+                                    color = TextMuted,
                                     modifier = Modifier.width(20.dp),
                                 )
                                 Text(
@@ -225,7 +226,7 @@ fun AnalyticsScreen(
                                         .height(8.dp)
                                         .clip(RoundedCornerShape(4.dp)),
                                     color = color,
-                                    trackColor = BorderPaper,
+                                    trackColor = PrintLine,
                                 )
                                 Text(
                                     text = "${rank.emaScore.roundToInt()}점 (${rank.attemptCount}회)",
@@ -241,9 +242,9 @@ fun AnalyticsScreen(
 
             // 최근 채점 기록
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -255,16 +256,16 @@ fun AnalyticsScreen(
                         Text(
                             text = "채점 기록이 쌓이면 이곳에 최근 기록이 표시됩니다.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GuideMuted,
+                            color = TextMuted,
                         )
                     } else {
                         val formatter = SimpleDateFormat("MM/dd HH:mm", Locale.KOREA)
                         uiState.recentAttempts.take(15).forEachIndexed { idx, row ->
-                            if (idx > 0) HorizontalDivider(color = BorderPaper.copy(alpha = 0.7f))
+                            if (idx > 0) HorizontalDivider(color = PrintLine.copy(alpha = 0.7f))
                             val stageLabel = when (row.cellStage) {
                                 "GUIDE" -> "① 가이드"
                                 "FADE" -> "② 페이드"
-                                "BLANK" -> "③ 빈 칸"
+                                "BLANK" -> "혼자 쓰기"
                                 "WORD_CELL" -> "단어"
                                 "SENTENCE_CELL" -> "문장"
                                 "DIAGNOSTIC" -> "진단"
@@ -273,7 +274,7 @@ fun AnalyticsScreen(
                             val scoreColor = when {
                                 row.scoreTotal >= 80f -> ScoreGood
                                 row.scoreTotal < 65f -> ScoreWarn
-                                else -> InkNavy
+                                else -> PrintGreen
                             }
                             Row(
                                 modifier = Modifier
@@ -301,7 +302,7 @@ fun AnalyticsScreen(
                                         Text(
                                             text = formatter.format(Date(row.createdAt)),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = GuideMuted,
+                                            color = TextMuted,
                                         )
                                     }
                                 }
@@ -330,16 +331,16 @@ private fun StructureScoreCard(
 ) {
     val score = item.score
     val barColor = when {
-        score == null -> GuideMuted.copy(alpha = 0.3f)
+        score == null -> TextMuted.copy(alpha = 0.3f)
         score >= 80f -> ScoreGood
         item.isWeakTop2 || score < 65f -> ScoreWarn
-        else -> InkNavy
+        else -> PrintGreen
     }
 
     Surface(
         color = SurfaceElevated,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (item.isWeakTop2) ScoreWarn.copy(alpha = 0.6f) else BorderPaper),
+        shape = PilsaShape,
+        border = BorderStroke(1.dp, if (item.isWeakTop2) ScoreWarn.copy(alpha = 0.6f) else PrintLine),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -360,7 +361,7 @@ private fun StructureScoreCard(
                         text = item.structure.representativeChar.toString(),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = InkNavy,
+                        color = PrintGreen,
                     )
                     Column {
                         Row(
@@ -375,7 +376,7 @@ private fun StructureScoreCard(
                             if (item.isWeakTop2) {
                                 Surface(
                                     color = ScoreWarn.copy(alpha = 0.16f),
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = PilsaShape,
                                 ) {
                                     Text(
                                         text = "약점 Top 2",
@@ -390,7 +391,7 @@ private fun StructureScoreCard(
                         Text(
                             text = item.structure.description,
                             style = MaterialTheme.typography.labelSmall,
-                            color = GuideMuted,
+                            color = TextMuted,
                         )
                     }
                 }
@@ -398,10 +399,10 @@ private fun StructureScoreCard(
                 OutlinedButton(
                     onClick = onPracticeClick,
                     enabled = enabled,
-                    border = BorderStroke(1.dp, BorderPaper),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = PilsaShape,
+                    border = BorderStroke(1.dp, PrintLine),
                 ) {
-                    Text("바로 연습", color = InkNavy)
+                    Text("바로 연습", color = PrintGreen)
                 }
             }
 
@@ -417,12 +418,12 @@ private fun StructureScoreCard(
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
                     color = barColor,
-                    trackColor = BorderPaper,
+                    trackColor = PrintLine,
                 )
                 Text(
                     text = if (score != null) "${score.roundToInt()}점 (${item.attemptCount}회)" else "미측정",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (score != null) barColor else GuideMuted,
+                    color = if (score != null) barColor else TextMuted,
                     modifier = Modifier.width(84.dp),
                 )
             }

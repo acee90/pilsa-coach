@@ -19,8 +19,8 @@ data class CellSlot(
     val cardIndex: Int = 0,
     /** 가이드 글자 불투명도 배율. 0이면 가이드를 그리지 않는다. */
     val guideAlpha: Float = if (cellStage == CellStage.BLANK) 0f else 1f,
-    /** true면 칸 테두리 대신 줄노트 선([RuledRow]) 위에 놓인다. */
-    val isRuled: Boolean = false,
+    /** 카드 안에서 몇 번째 반복인지. 낱글자는 줄, 단어·문장은 전체를 한 번 쓰는 묶음이다. */
+    val unit: Int = 0,
 ) {
     val isWritable: Boolean get() = !targetChar.isWhitespace()
 }
