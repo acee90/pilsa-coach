@@ -708,7 +708,10 @@ class PracticeSessionViewModel @Inject constructor(
             val focused = lastSlot?.let { slotCache[it] }
             val reaction = focused?.record
                 ?.takeIf { reactToNextScore && it.result.invalidFlag == InvalidInputFlag.NONE }
-                ?.let { ScoreReaction.of(++reactionCount, it.slot.index, it.slot.cellStage, it.result.scoreTotal) }
+                ?.let {
+                    val card = _uiState.value.cards.getOrNull(it.slot.cardIndex)
+                    ScoreReaction.of(++reactionCount, it.slot.index, card, it.slot.cellStage, it.result.scoreTotal)
+                }
             reactToNextScore = false
             _uiState.update {
                 it.copy(

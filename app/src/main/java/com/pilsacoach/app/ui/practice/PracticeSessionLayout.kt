@@ -52,7 +52,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -154,7 +153,7 @@ private val SIDEBAR_WIDTH = 408.dp
 private val SIDEBAR_MIN_WIDTH = 720.dp
 private const val OPEN_MILLIS = 280
 private const val CLOSE_MILLIS = 260
-private const val METRIC_FILL_MILLIS = 450
+private const val METRIC_FILL_MILLIS = 300
 
 /**
  * 연습 화면과, 오른쪽에서 밀고 들어오는 설정창.
@@ -533,13 +532,6 @@ private fun StatusLine(state: PracticeSessionUiState) {
             (state.currentCard as? SessionCard.SingleCharCard)?.layout?.reason?.let { append(" · $it") }
         } to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val comboScale = remember { Animatable(1f) }
-    var seenCombo by remember { mutableIntStateOf(state.comboCount) }
-    LaunchedEffect(state.comboCount) {
-        val grew = state.comboCount > seenCombo
-        seenCombo = state.comboCount
-        if (grew) comboScale.pop(1.3f)
-    }
     Row {
         Text(
             text = text,
@@ -560,12 +552,7 @@ private fun StatusLine(state: PracticeSessionUiState) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .padding(start = 8.dp)
-                    .graphicsLayer {
-                        scaleX = comboScale.value
-                        scaleY = comboScale.value
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    },
+                    .padding(start = 8.dp),
             )
         }
     }
