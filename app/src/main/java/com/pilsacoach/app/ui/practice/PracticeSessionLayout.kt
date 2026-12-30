@@ -1,7 +1,6 @@
 package com.pilsacoach.app.ui.practice
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -153,7 +152,6 @@ private val SIDEBAR_WIDTH = 408.dp
 private val SIDEBAR_MIN_WIDTH = 720.dp
 private const val OPEN_MILLIS = 280
 private const val CLOSE_MILLIS = 260
-private const val METRIC_FILL_MILLIS = 300
 
 /**
  * 연습 화면과, 오른쪽에서 밀고 들어오는 설정창.
@@ -530,32 +528,17 @@ private fun StatusLine(state: PracticeSessionUiState) {
         else -> buildString {
             append(state.progressText)
             (state.currentCard as? SessionCard.SingleCharCard)?.layout?.reason?.let { append(" · $it") }
+            if (state.comboCount >= 2) append(" · ${state.comboCount}연속 좋아요")
         } to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { if (notice != null) liveRegion = LiveRegionMode.Polite },
-        )
-        val showsProgress = notice == null && !state.isManualEraserMode && !state.isLoadingGuide && !state.hasFallbackGlyph
-        if (showsProgress && state.comboCount >= 2) {
-            Text(
-                text = "${state.comboCount}연속 좋아요",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = ScoreGood,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(start = 8.dp),
-            )
-        }
-    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { if (notice != null) liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 private val PracticeSessionUiState.progressText: String
@@ -846,20 +829,18 @@ private fun FeedbackText(state: PracticeSessionUiState, showLegend: Boolean) {
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        RollingScore(
-            score = result.scoreTotal,
+        Text(
+            text = "${result.scoreTotal.roundToInt()}점",
             style = MaterialTheme.typography.headlineSmall,
             color = scoreColor(result.scoreTotal),
         )
-        TipTransition(result.tipMessage) { tip ->
-            Text(
-                text = tip,
-                style = MaterialTheme.typography.bodyMedium,
-                color = InkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = result.tipMessage,
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
     result.weakOverlay?.takeIf { showLegend }?.let { overlay ->
         Text(
@@ -914,8 +895,6 @@ private fun ComparePanel(state: PracticeSessionUiState, frame: PracticeFrame) {
 private fun MetricBar(metric: ScoringMetric, value: Float, result: CharacterScoreResult) {
     val weak = result.weakMetric == metric
     val color = if (weak) CoachRed else PrintGreen
-    val filled = remember { Animatable(0f) }
-    LaunchedEffect(value) { filled.animateTo(value, tween(METRIC_FILL_MILLIS)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = metric.shortLabel,
@@ -924,7 +903,7 @@ private fun MetricBar(metric: ScoringMetric, value: Float, result: CharacterScor
             modifier = Modifier.width(48.dp),
         )
         LinearProgressIndicator(
-            progress = { (filled.value / 100f).coerceIn(0f, 1f) },
+            progress = { (value / 100f).coerceIn(0f, 1f) },
             color = if (weak) ScoreWarn else PrintGreen,
             trackColor = PrintLine,
             drawStopIndicator = {},
@@ -967,10 +946,6 @@ private fun PageArea(
             Box(size) {
                 canvas(Modifier.fillMaxSize())
                 PageAnnotations(state)
-                ScoreReactionOverlay(
-                    reaction = state.reaction,
-                    cell = state.slots.firstOrNull { it.index == state.reaction?.slotIndex }?.rect,
-                )
             }
         }
     }
@@ -1032,36 +1007,24 @@ private fun PageAnnotations(state: PracticeSessionUiState) {
 private fun FeedbackLine(feedback: CardFeedback, card: SessionCard) {
     val lines = feedback.sentenceMetrics
     val score = feedback.score
-    if (score != null) {
-        RollingScore(
-            score = score,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = scoreColor(score),
-        )
-    } else {
-        Text(
-            text = "따라 쓰는 중",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
-    val tip = buildString {
-        if (lines != null) append("줄맞춤 ${lines.lineAlignmentScore.roundToInt()} · ")
-        if (card !is SessionCard.SingleCharCard) append("'${feedback.primary.targetChar}' ")
-        append(feedback.primary.tipMessage)
-    }
-    TipTransition(tip) { text ->
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = InkPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    Text(
+        text = if (score != null) "${score.roundToInt()}점" else "따라 쓰는 중",
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = if (score == null) MaterialTheme.colorScheme.onSurfaceVariant else scoreColor(score),
+        maxLines = 1,
+    )
+    Text(
+        text = buildString {
+            if (lines != null) append("줄맞춤 ${lines.lineAlignmentScore.roundToInt()} · ")
+            if (card !is SessionCard.SingleCharCard) append("'${feedback.primary.targetChar}' ")
+            append(feedback.primary.tipMessage)
+        },
+        style = MaterialTheme.typography.labelMedium,
+        color = InkPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 // endregion
