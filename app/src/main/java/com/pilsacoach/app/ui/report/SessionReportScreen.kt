@@ -113,6 +113,8 @@ fun SessionReportScreen(
 
             Text("오늘의 연습 리포트", style = MaterialTheme.typography.titleLarge, color = PrintGreen)
 
+            BestWrittenSheet(glyphs = report.bestWritten)
+
             // 메인 점수 + 스트릭 카드
             Surface(
                 color = SurfaceElevated,
