@@ -23,4 +23,20 @@ object StreakCalculator {
         }
         return streak
     }
+
+    fun computeLongestStreak(goalMetEpochDays: Collection<Long>): Int {
+        if (goalMetEpochDays.isEmpty()) return 0
+        val sortedDays = goalMetEpochDays.toSortedSet().toList()
+        var longest = 1
+        var current = 1
+        for (i in 1 until sortedDays.size) {
+            if (sortedDays[i] == sortedDays[i - 1] + 1L) {
+                current++
+                if (current > longest) longest = current
+            } else {
+                current = 1
+            }
+        }
+        return longest
+    }
 }

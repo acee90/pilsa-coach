@@ -23,3 +23,10 @@ val DeskMat = Color(0xFF2F6554)
 val CoachRed = Color(0xFFB5371F)
 val ScoreGood = PrintGreen
 val ScoreWarn = CoachRed
+
+// 연습 잔디 히트맵 4단계 초록 농도 및 일일 목표 달성 테두리
+val HeatmapLevel0 = Color(0xFFEAF1ED)
+val HeatmapLevel1 = Color(0xFFC6E2D6)
+val HeatmapLevel2 = Color(0xFF7CB8A3)
+val HeatmapLevel3 = Color(0xFF357C66)
+val HeatmapGoalBorder = Color(0xFF133F32)

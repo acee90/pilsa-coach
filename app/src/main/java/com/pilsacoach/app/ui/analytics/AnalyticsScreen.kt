@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pilsacoach.app.core.hangul.HangulStructureType
+import com.pilsacoach.app.ui.components.HeatmapLegendRow
+import com.pilsacoach.app.ui.components.MonthlyCalendarHeatmapGrid
+import com.pilsacoach.app.ui.components.SelectedDaySummaryCard
+import com.pilsacoach.app.ui.components.WeeklyGrassHeatmapGrid
 import com.pilsacoach.app.ui.theme.CanvasPaper
 import com.pilsacoach.app.ui.theme.InkPrimary
 import com.pilsacoach.app.ui.theme.PilsaShape
@@ -58,6 +62,7 @@ import kotlin.math.roundToInt
 fun AnalyticsScreen(
     onNavigateBack: () -> Unit,
     onOpenSession: (Long) -> Unit,
+    onOpenDayRecord: (Long) -> Unit,
     viewModel: AnalyticsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,10 +96,102 @@ fun AnalyticsScreen(
                     )
                 }
                 Text(
-                    text = "약점 분석 대시보드",
+                    text = "돌아보기 · 약점 분석",
                     style = MaterialTheme.typography.titleLarge,
                     color = PrintGreen,
                 )
+            }
+
+            // 일일 연습 잔디 (전체 기간 / 월별 달력)
+            Surface(
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "일일 연습 잔디",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary,
+                            )
+                            Text(
+                                text = "매일의 필사 밀도와 목표 달성 흐름을 확인하세요.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HeatmapViewMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = uiState.heatmapViewMode == mode,
+                                    onClick = { viewModel.selectHeatmapViewMode(mode) },
+                                    label = { Text(mode.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = InkPrimary,
+                                        selectedLabelColor = SurfaceElevated,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HeatmapStatTile("현재 연속", "${uiState.currentStreak}일", Modifier.weight(1f))
+                        HeatmapStatTile("최장 연속", "${uiState.longestStreak}일", Modifier.weight(1f))
+                        HeatmapStatTile("목표 달성", "${uiState.totalGoalMetDays}일", Modifier.weight(1f))
+                        HeatmapStatTile("누적 필사", "${uiState.totalCompletedChars}자", Modifier.weight(1f))
+                    }
+
+                    when (uiState.heatmapViewMode) {
+                        HeatmapViewMode.FULL_PERIOD -> {
+                            WeeklyGrassHeatmapGrid(
+                                grid = uiState.fullPeriodHeatmap,
+                                selectedEpochDay = uiState.selectedEpochDay,
+                                onDayClick = viewModel::selectHeatmapDay,
+                                cellSize = 16.dp,
+                                cellGap = 4.dp,
+                                scrollable = true,
+                                autoScrollToEnd = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        HeatmapViewMode.MONTHLY -> {
+                            MonthlyCalendarHeatmapGrid(
+                                month = uiState.monthlyHeatmap,
+                                selectedEpochDay = uiState.selectedEpochDay,
+                                canGoNextMonth = uiState.canGoNextMonth,
+                                isCurrentMonth = uiState.isCurrentMonth,
+                                onPreviousMonth = viewModel::previousMonth,
+                                onNextMonth = viewModel::nextMonth,
+                                onJumpToCurrentMonth = viewModel::jumpToCurrentMonth,
+                                onDayClick = viewModel::selectHeatmapDay,
+                            )
+                        }
+                    }
+
+                    HeatmapLegendRow()
+
+                    uiState.selectedDaySummary?.let { summary ->
+                        SelectedDaySummaryCard(
+                            summary = summary,
+                            onOpenDayDetail = onOpenDayRecord,
+                            actionLabel = "일자 기록 보기",
+                        )
+                    }
+                }
             }
 
             // 폰트별 필터 칩
@@ -427,6 +524,37 @@ private fun StructureScoreCard(
                     modifier = Modifier.width(84.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun HeatmapStatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = SurfaceElevated,
+        shape = PilsaShape,
+        border = BorderStroke(1.dp, PrintLine),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = PrintGreen,
+            )
         }
     }
 }

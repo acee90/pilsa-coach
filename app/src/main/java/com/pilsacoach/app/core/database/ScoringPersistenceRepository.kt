@@ -3,11 +3,13 @@ package com.pilsacoach.app.core.database
 import androidx.ink.strokes.Stroke
 import androidx.room.withTransaction
 import com.pilsacoach.app.core.database.dao.CharacterAttemptDao
+import com.pilsacoach.app.core.database.dao.DailyStreakDao
 import com.pilsacoach.app.core.database.dao.HangulStatDao
 import com.pilsacoach.app.core.database.dao.PracticeSessionDao
 import com.pilsacoach.app.core.database.dao.RecentAttemptWithFontRow
 import com.pilsacoach.app.core.database.dao.StructureAvgRow
 import com.pilsacoach.app.core.database.entities.CharacterAttemptEntity
+import com.pilsacoach.app.core.database.entities.DailyStreakEntity
 import com.pilsacoach.app.core.database.entities.HangulStatEntity
 import com.pilsacoach.app.core.database.entities.PracticeSessionEntity
 import com.pilsacoach.app.core.ink.CellSlot
@@ -19,6 +21,7 @@ import com.pilsacoach.app.core.telemetry.DebugTelemetryReporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,6 +42,7 @@ class ScoringPersistenceRepository @Inject constructor(
     private val sessionDao: PracticeSessionDao,
     private val attemptDao: CharacterAttemptDao,
     private val statDao: HangulStatDao,
+    private val streakDao: DailyStreakDao,
     private val telemetryReporter: DebugTelemetryReporter,
 ) {
     private var activeFreeSessionId: Long? = null
@@ -97,8 +101,10 @@ class ScoringPersistenceRepository @Inject constructor(
             attemptDao.insertAll(entities)
 
             // ③번 빈 칸(BLANK), 단어/문장(WORD_CELL/SENTENCE_CELL)만 EMA 주 기준으로 반영
+            var independentCount = 0
             for (rec in validRecords) {
                 if (!EmaCalculator.shouldUpdateEma(rec.slot.cellStage)) continue
+                independentCount++
                 val syllable = rec.result.syllable ?: continue
                 for (key in syllable.statKeys()) {
                     val existing = statDao.getByKey(key)
@@ -114,6 +120,20 @@ class ScoringPersistenceRepository @Inject constructor(
                         ),
                     )
                 }
+            }
+
+            if (independentCount > 0) {
+                val epochDay = LocalDate.now().toEpochDay()
+                val existingStreak = streakDao.getByDay(epochDay)
+                streakDao.upsert(
+                    DailyStreakEntity(
+                        dateEpochDay = epochDay,
+                        completedMinutes = existingStreak?.completedMinutes ?: 0,
+                        actualElapsedMillis = existingStreak?.actualElapsedMillis ?: 0L,
+                        completedChars = (existingStreak?.completedChars ?: 0) + independentCount,
+                        goalMet = existingStreak?.goalMet ?: false,
+                    ),
+                )
             }
 
             val avg = attemptDao.getSessionAverageScore(sessionId)

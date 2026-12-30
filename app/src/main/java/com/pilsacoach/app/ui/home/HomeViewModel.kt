@@ -2,11 +2,14 @@ package com.pilsacoach.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pilsacoach.app.core.curriculum.HeatmapGridModel
+import com.pilsacoach.app.core.curriculum.PracticeHeatmapBuilder
 import com.pilsacoach.app.core.curriculum.QuotaSpec
 import com.pilsacoach.app.core.curriculum.SessionPlanner
 import com.pilsacoach.app.core.curriculum.SkillTier
 import com.pilsacoach.app.core.curriculum.SkillTierEvaluator
 import com.pilsacoach.app.core.curriculum.StreakCalculator
+import com.pilsacoach.app.core.database.DailyPracticeSummary
 import com.pilsacoach.app.core.database.ScoringPersistenceRepository
 import com.pilsacoach.app.core.database.SessionRepository
 import com.pilsacoach.app.core.database.UserPreferencesRepository
@@ -17,10 +20,13 @@ import com.pilsacoach.app.core.font.FontRepository
 import com.pilsacoach.app.core.hangul.HangulStructureType
 import com.pilsacoach.app.core.hangul.HangulSyllable
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -41,9 +47,16 @@ data class HomeUiState(
     val resumableSession: PracticeSessionEntity? = null,
     val weakTop2: List<WeakSummaryItem> = emptyList(),
     val quotaSpec: QuotaSpec = QuotaSpec.forQuotaAndTier(10, SkillTier.BEGINNER),
+    val recentHeatmap: HeatmapGridModel = PracticeHeatmapBuilder.buildRecentWeeksGrid(
+        today = LocalDate.now(),
+        streaksByDay = emptyMap(),
+        weekCount = 12,
+    ),
+    val selectedDaySummary: DailyPracticeSummary? = null,
     val isStartingSession: Boolean = false,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val fontRepository: FontRepository,
@@ -52,6 +65,8 @@ class HomeViewModel @Inject constructor(
     private val persistenceRepository: ScoringPersistenceRepository,
 ) : ViewModel() {
 
+    private val selectedHeatmapEpochDay = MutableStateFlow<Long?>(null)
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -59,6 +74,10 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             fontRepository.ensureSeeded()
         }
+
+        val todayDate = LocalDate.now()
+        val heatmapStartEpochDay = PracticeHeatmapBuilder.recentWeeksStartDate(todayDate, 12).toEpochDay()
+        val heatmapEndEpochDay = todayDate.toEpochDay()
 
         val metaFlow = combine(
             fontRepository.fonts,
@@ -77,8 +96,30 @@ class HomeViewModel @Inject constructor(
             ProgressBundle(completedCount, recentScores, goalMetDays, allStats)
         }
 
+        val selectedDaySummaryFlow = selectedHeatmapEpochDay.flatMapLatest { epochDay ->
+            if (epochDay == null) {
+                flowOf(null)
+            } else {
+                sessionRepository.observeDailySummary(epochDay)
+            }
+        }
+
+        val heatmapFlow = combine(
+            sessionRepository.observeDailyStreaksInRange(heatmapStartEpochDay, heatmapEndEpochDay),
+            selectedDaySummaryFlow,
+        ) { streaks, selectedSummary ->
+            val currentToday = LocalDate.now()
+            val byDay = streaks.associateBy { it.dateEpochDay }
+            val grid = PracticeHeatmapBuilder.buildRecentWeeksGrid(
+                today = currentToday,
+                streaksByDay = byDay,
+                weekCount = 12,
+            )
+            grid to selectedSummary
+        }
+
         viewModelScope.launch {
-            combine(metaFlow, progressFlow) { (font, minutes, resumable), progress ->
+            combine(metaFlow, progressFlow, heatmapFlow) { (font, minutes, resumable), progress, (heatmap, selectedSummary) ->
                 val recent30 = progress.recentScores.take(30)
                 val tier = SkillTierEvaluator.evaluate(
                     completedSessions = progress.completedCount,
@@ -111,11 +152,19 @@ class HomeViewModel @Inject constructor(
                     resumableSession = resumable,
                     weakTop2 = weakTop2,
                     quotaSpec = QuotaSpec.forQuotaAndTier(minutes, tier),
+                    recentHeatmap = heatmap,
+                    selectedDaySummary = selectedSummary,
                     isStartingSession = _uiState.value.isStartingSession,
                 )
             }.collect { next ->
                 _uiState.value = next
             }
+        }
+    }
+
+    fun selectHeatmapDay(epochDay: Long) {
+        selectedHeatmapEpochDay.update { current ->
+            if (current == epochDay) null else epochDay
         }
     }
 

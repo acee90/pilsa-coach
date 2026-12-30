@@ -32,6 +32,15 @@ class StreakAndPraiseTest {
     }
 
     @Test
+    fun longestStreakHandlesEmptySingleDuplicatesAndMultipleRuns() {
+        assertEquals(0, StreakCalculator.computeLongestStreak(emptyList()))
+        assertEquals(1, StreakCalculator.computeLongestStreak(listOf(10L)))
+        assertEquals(1, StreakCalculator.computeLongestStreak(listOf(10L, 10L)))
+        assertEquals(4, StreakCalculator.computeLongestStreak(listOf(2L, 3L, 5L, 6L, 7L, 8L, 8L, 10L, 11L)))
+        assertEquals(3, StreakCalculator.computeLongestStreak(listOf(50L, 49L, 48L, 10L, 11L)))
+    }
+
+    @Test
     fun praiseBuilderRespectsPriorityAndMaxTwoMessages() {
         val msgs = ReportPraiseBuilder.buildMessages(
             bestImprovement = ImprovementHighlight("관", ScoringMetric.ZONE_BALANCE, delta = 7.4f),
