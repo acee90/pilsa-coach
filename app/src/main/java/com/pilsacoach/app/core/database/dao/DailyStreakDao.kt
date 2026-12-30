@@ -12,6 +12,21 @@ interface DailyStreakDao {
     @Query("SELECT * FROM daily_streaks WHERE date_epoch_day = :epochDay LIMIT 1")
     suspend fun getByDay(epochDay: Long): DailyStreakEntity?
 
+    @Query("SELECT * FROM daily_streaks WHERE date_epoch_day = :epochDay LIMIT 1")
+    fun observeByDay(epochDay: Long): Flow<DailyStreakEntity?>
+
+    @Query(
+        """
+        SELECT * FROM daily_streaks
+        WHERE date_epoch_day BETWEEN :startEpochDay AND :endEpochDay
+        ORDER BY date_epoch_day ASC
+        """,
+    )
+    fun observeRange(startEpochDay: Long, endEpochDay: Long): Flow<List<DailyStreakEntity>>
+
+    @Query("SELECT * FROM daily_streaks ORDER BY date_epoch_day ASC")
+    fun observeAll(): Flow<List<DailyStreakEntity>>
+
     @Query("SELECT * FROM daily_streaks ORDER BY date_epoch_day DESC LIMIT :limit")
     fun observeRecent(limit: Int = 30): Flow<List<DailyStreakEntity>>
 

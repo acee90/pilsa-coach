@@ -85,4 +85,16 @@ interface PracticeSessionDao {
 
     @Query("SELECT * FROM practice_sessions ORDER BY started_at DESC LIMIT :limit")
     fun observeRecent(limit: Int = 20): Flow<List<PracticeSessionEntity>>
+
+    @Query(
+        """
+        SELECT DISTINCT ps.*
+        FROM practice_sessions ps
+        LEFT JOIN character_attempts ca ON ca.session_id = ps.id
+        WHERE (ps.completed_at >= :startMillis AND ps.completed_at < :endMillis)
+           OR (ca.created_at >= :startMillis AND ca.created_at < :endMillis)
+        ORDER BY COALESCE(ps.completed_at, ps.started_at) DESC
+        """,
+    )
+    fun observeSessionsInDayRange(startMillis: Long, endMillis: Long): Flow<List<PracticeSessionEntity>>
 }

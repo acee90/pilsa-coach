@@ -3,6 +3,7 @@ package com.pilsacoach.app.ui.home
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pilsacoach.app.ui.components.HeatmapLegendRow
+import com.pilsacoach.app.ui.components.SelectedDaySummaryCard
+import com.pilsacoach.app.ui.components.WeeklyGrassHeatmapGrid
 import com.pilsacoach.app.ui.theme.CanvasPaper
 import com.pilsacoach.app.ui.theme.InkPrimary
 import com.pilsacoach.app.ui.theme.PilsaShape
@@ -62,6 +66,7 @@ import kotlin.math.roundToInt
 fun HomeScreen(
     onOpenSession: (Long) -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenDayRecord: (Long) -> Unit,
     onOpenCustomTexts: () -> Unit,
     onOpenSandbox: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -122,6 +127,7 @@ fun HomeScreen(
                     Surface(
                         color = if (uiState.streakDays > 0) ScoreGood.copy(alpha = 0.14f) else SurfaceTint,
                         shape = PilsaShape,
+                        modifier = Modifier.clickable(onClick = onOpenAnalytics),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -271,6 +277,113 @@ fun HomeScreen(
                 }
             }
 
+            // 최근 12주 연습 잔디 카드
+            Surface(
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "최근 12주 연습 잔디",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary,
+                            )
+                            Text(
+                                text = "날짜 칸을 눌러 일자별 연습 요약을 확인해 보세요.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onOpenAnalytics,
+                            shape = PilsaShape,
+                            border = BorderStroke(1.dp, PrintLine),
+                        ) {
+                            Text("전체 보기", color = PrintGreen)
+                        }
+                    }
+
+                    val heatmap = uiState.recentHeatmap
+                    val selectedSummary = uiState.selectedDaySummary
+
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val wideLayout = maxWidth >= 560.dp
+                        if (wideLayout) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                WeeklyGrassHeatmapGrid(
+                                    grid = heatmap,
+                                    selectedEpochDay = selectedSummary?.epochDay,
+                                    onDayClick = viewModel::selectHeatmapDay,
+                                    cellSize = 20.dp,
+                                    cellGap = 5.dp,
+                                    scrollable = false,
+                                )
+                                if (selectedSummary != null) {
+                                    SelectedDaySummaryCard(
+                                        summary = selectedSummary,
+                                        onOpenDayDetail = onOpenDayRecord,
+                                        actionLabel = "기록 보기",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                } else {
+                                    CompactHeatmapOverviewPanel(
+                                        activeDays = heatmap.activeDays,
+                                        goalMetDays = heatmap.goalMetDays,
+                                        totalChars = heatmap.totalChars,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                WeeklyGrassHeatmapGrid(
+                                    grid = heatmap,
+                                    selectedEpochDay = selectedSummary?.epochDay,
+                                    onDayClick = viewModel::selectHeatmapDay,
+                                    cellSize = 18.dp,
+                                    cellGap = 4.dp,
+                                    scrollable = true,
+                                    autoScrollToEnd = true,
+                                )
+                                if (selectedSummary != null) {
+                                    SelectedDaySummaryCard(
+                                        summary = selectedSummary,
+                                        onOpenDayDetail = onOpenDayRecord,
+                                        actionLabel = "기록 보기",
+                                    )
+                                } else {
+                                    CompactHeatmapOverviewPanel(
+                                        activeDays = heatmap.activeDays,
+                                        goalMetDays = heatmap.goalMetDays,
+                                        totalChars = heatmap.totalChars,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HeatmapLegendRow()
+                }
+            }
+
             // 약점 Top 2 카드
             Surface(
                 color = SurfaceTint,
@@ -382,8 +495,8 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                 )
                 ShortcutCard(
-                    title = "약점 분석",
-                    subtitle = "6대 구조·자모 랭킹",
+                    title = "돌아보기 · 분석",
+                    subtitle = "연습 잔디·6대 구조·자모",
                     icon = Icons.Default.BarChart,
                     onClick = onOpenAnalytics,
                     modifier = Modifier.weight(1f),
@@ -400,6 +513,54 @@ private fun RoutinePreviewStep(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleMedium, color = PrintGreen)
         Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+    }
+}
+
+@Composable
+private fun CompactHeatmapOverviewPanel(
+    activeDays: Int,
+    goalMetDays: Int,
+    totalChars: Int,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = SurfaceElevated,
+        shape = PilsaShape,
+        border = BorderStroke(1.dp, PrintLine),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "지난 12주 요약",
+                style = MaterialTheme.typography.titleSmall,
+                color = InkPrimary,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("연습한 날", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text("${activeDays}일", style = MaterialTheme.typography.titleMedium, color = PrintGreen)
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("목표 달성", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text("${goalMetDays}일", style = MaterialTheme.typography.titleMedium, color = ScoreGood)
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("누적 글자", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text("${totalChars}자", style = MaterialTheme.typography.titleMedium, color = InkPrimary)
+                }
+            }
+            Text(
+                text = "날짜 칸을 눌러 기록 확인",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+            )
+        }
     }
 }
 

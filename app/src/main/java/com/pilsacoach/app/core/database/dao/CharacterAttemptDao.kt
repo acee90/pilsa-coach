@@ -43,6 +43,40 @@ data class CharSessionScoreRow(
     val avgScore: Float,
 )
 
+data class DayAttemptStatsRow(
+    @ColumnInfo(name = "independent_count")
+    val independentCount: Int,
+    @ColumnInfo(name = "independent_avg_score")
+    val independentAvgScore: Float?,
+    @ColumnInfo(name = "total_count")
+    val totalCount: Int,
+    @ColumnInfo(name = "total_avg_score")
+    val totalAvgScore: Float?,
+)
+
+data class DayAttemptWithFontRow(
+    @ColumnInfo(name = "id")
+    val id: Long,
+    @ColumnInfo(name = "session_id")
+    val sessionId: Long,
+    @ColumnInfo(name = "target_char")
+    val targetChar: String,
+    @ColumnInfo(name = "structure_type")
+    val structureType: String,
+    @ColumnInfo(name = "cell_stage")
+    val cellStage: String,
+    @ColumnInfo(name = "score_total")
+    val scoreTotal: Float,
+    @ColumnInfo(name = "weak_metric")
+    val weakMetric: String?,
+    @ColumnInfo(name = "tip_code")
+    val tipCode: String?,
+    @ColumnInfo(name = "font_id")
+    val fontId: String,
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+)
+
 @Dao
 interface CharacterAttemptDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -184,4 +218,36 @@ interface CharacterAttemptDao {
 
     @Query("SELECT AVG(score_total) FROM character_attempts WHERE session_id = :sessionId AND cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')")
     suspend fun getSessionAverageScore(sessionId: Long): Float?
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(CASE WHEN cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC') THEN 1 ELSE 0 END), 0) AS independent_count,
+               AVG(CASE WHEN cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC') THEN score_total ELSE NULL END) AS independent_avg_score,
+               COUNT(*) AS total_count,
+               AVG(score_total) AS total_avg_score
+        FROM character_attempts
+        WHERE created_at >= :startMillis AND created_at < :endMillis
+        """,
+    )
+    fun observeDayStats(startMillis: Long, endMillis: Long): Flow<DayAttemptStatsRow>
+
+    @Query(
+        """
+        SELECT ca.id AS id,
+               ca.session_id AS session_id,
+               ca.target_char AS target_char,
+               ca.structure_type AS structure_type,
+               ca.cell_stage AS cell_stage,
+               ca.score_total AS score_total,
+               ca.weak_metric AS weak_metric,
+               ca.tip_code AS tip_code,
+               ps.font_id AS font_id,
+               ca.created_at AS created_at
+        FROM character_attempts ca
+        INNER JOIN practice_sessions ps ON ca.session_id = ps.id
+        WHERE ca.created_at >= :startMillis AND ca.created_at < :endMillis
+        ORDER BY ca.created_at ASC
+        """,
+    )
+    fun observeAttemptsInRange(startMillis: Long, endMillis: Long): Flow<List<DayAttemptWithFontRow>>
 }

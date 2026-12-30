@@ -13,6 +13,7 @@ import com.pilsacoach.app.core.curriculum.StreakCalculator
 import com.pilsacoach.app.core.database.dao.CharacterAttemptDao
 import com.pilsacoach.app.core.database.dao.CustomTextDao
 import com.pilsacoach.app.core.database.dao.DailyStreakDao
+import com.pilsacoach.app.core.database.dao.DayAttemptWithFontRow
 import com.pilsacoach.app.core.database.dao.HangulStatDao
 import com.pilsacoach.app.core.database.dao.PracticeSessionDao
 import com.pilsacoach.app.core.database.entities.CharacterAttemptEntity
@@ -30,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +115,24 @@ data class SessionReportData(
     val scoreDistribution: ScoreDistribution = ScoreDistribution(),
 )
 
+data class DailyPracticeSummary(
+    val epochDay: Long,
+    val date: LocalDate,
+    val completedChars: Int,
+    val completedMinutes: Int,
+    val actualElapsedMillis: Long,
+    val goalMet: Boolean,
+    val averageScore: Float?,
+    val sessionCount: Int,
+    val attemptCount: Int,
+) {
+    val hasActivity: Boolean
+        get() = completedChars > 0 || goalMet || actualElapsedMillis > 0L
+
+    val hasDetail: Boolean
+        get() = hasActivity || sessionCount > 0 || attemptCount > 0
+}
+
 @Singleton
 class SessionRepository @Inject constructor(
     private val database: PilsaDatabase,
@@ -149,6 +169,52 @@ class SessionRepository @Inject constructor(
     fun observeCompletedDailyCount(): Flow<Int> = sessionDao.observeCompletedDailyCount()
 
     fun observeGoalMetDays(): Flow<List<Long>> = streakDao.observeAllGoalMetDays()
+
+    fun observeDailyStreaksInRange(
+        startEpochDay: Long,
+        endEpochDay: Long,
+    ): Flow<List<DailyStreakEntity>> = streakDao.observeRange(startEpochDay, endEpochDay)
+
+    fun observeAllDailyStreaks(): Flow<List<DailyStreakEntity>> = streakDao.observeAll()
+
+    fun observeDailySummary(epochDay: Long): Flow<DailyPracticeSummary> {
+        val (startMillis, endMillis) = dayMillisBounds(epochDay)
+        return combine(
+            streakDao.observeByDay(epochDay),
+            attemptDao.observeDayStats(startMillis, endMillis),
+            sessionDao.observeSessionsInDayRange(startMillis, endMillis),
+        ) { streak, stats, sessions ->
+            DailyPracticeSummary(
+                epochDay = epochDay,
+                date = LocalDate.ofEpochDay(epochDay),
+                completedChars = maxOf(streak?.completedChars ?: 0, stats.independentCount),
+                completedMinutes = streak?.completedMinutes ?: 0,
+                actualElapsedMillis = streak?.actualElapsedMillis ?: 0L,
+                goalMet = streak?.goalMet ?: false,
+                averageScore = stats.independentAvgScore ?: stats.totalAvgScore,
+                sessionCount = sessions.size,
+                attemptCount = stats.totalCount,
+            )
+        }
+    }
+
+    fun observeDaySessions(epochDay: Long): Flow<List<PracticeSessionEntity>> {
+        val (startMillis, endMillis) = dayMillisBounds(epochDay)
+        return sessionDao.observeSessionsInDayRange(startMillis, endMillis)
+    }
+
+    fun observeDayAttempts(epochDay: Long): Flow<List<DayAttemptWithFontRow>> {
+        val (startMillis, endMillis) = dayMillisBounds(epochDay)
+        return attemptDao.observeAttemptsInRange(startMillis, endMillis)
+    }
+
+    fun dayMillisBounds(epochDay: Long): Pair<Long, Long> {
+        val zone = ZoneId.systemDefault()
+        val date = LocalDate.ofEpochDay(epochDay)
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return start to end
+    }
 
     fun observeRecentIndependentScores(limit: Int = 50): Flow<List<Float>> =
         attemptDao.observeRecentIndependentScores(limit)
@@ -246,6 +312,20 @@ class SessionRepository @Inject constructor(
                         ),
                     )
                 }
+            }
+
+            if (records.isNotEmpty()) {
+                val epochDay = LocalDate.now().toEpochDay()
+                val existingStreak = streakDao.getByDay(epochDay)
+                streakDao.upsert(
+                    DailyStreakEntity(
+                        dateEpochDay = epochDay,
+                        completedMinutes = existingStreak?.completedMinutes ?: 0,
+                        actualElapsedMillis = (existingStreak?.actualElapsedMillis ?: 0L) + elapsedMillis.coerceAtLeast(0L),
+                        completedChars = (existingStreak?.completedChars ?: 0) + records.size,
+                        goalMet = existingStreak?.goalMet ?: false,
+                    ),
+                )
             }
             sid
         }
@@ -467,18 +547,19 @@ class SessionRepository @Inject constructor(
                 ),
             )
 
-            if (session.sessionType == "DAILY_MIX") {
-                val epochDay = LocalDate.now().toEpochDay()
+            val epochDay = LocalDate.now().toEpochDay()
+            val charsCompleted = attemptDao.getBySession(sessionId)
+                .count { EmaCalculator.shouldUpdateEma(it.cellStage) }
+            val isDailyMix = session.sessionType == "DAILY_MIX"
+            if (isDailyMix || charsCompleted > 0) {
                 val existing = streakDao.getByDay(epochDay)
-                val charsCompleted = attemptDao.getBySession(sessionId)
-                    .count { EmaCalculator.shouldUpdateEma(it.cellStage) }
                 streakDao.upsert(
                     DailyStreakEntity(
                         dateEpochDay = epochDay,
-                        completedMinutes = (existing?.completedMinutes ?: 0) + session.targetMinutes,
+                        completedMinutes = (existing?.completedMinutes ?: 0) + if (isDailyMix) session.targetMinutes else 0,
                         actualElapsedMillis = (existing?.actualElapsedMillis ?: 0L) + finalElapsed,
                         completedChars = (existing?.completedChars ?: 0) + charsCompleted,
-                        goalMet = true,
+                        goalMet = (existing?.goalMet ?: false) || isDailyMix,
                     ),
                 )
             }
