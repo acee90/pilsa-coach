@@ -71,6 +71,18 @@ interface PracticeSessionDao {
     )
     suspend fun getRecentCompletedSessionIds(limit: Int = 2): List<Long>
 
+    @Query(
+        """
+        SELECT average_score FROM practice_sessions
+        WHERE status = 'COMPLETED'
+          AND id != :excludeSessionId
+          AND average_score IS NOT NULL
+        ORDER BY completed_at DESC
+        LIMIT 1
+        """,
+    )
+    suspend fun getPreviousCompletedAverageScore(excludeSessionId: Long): Float?
+
     @Query("SELECT * FROM practice_sessions ORDER BY started_at DESC LIMIT :limit")
     fun observeRecent(limit: Int = 20): Flow<List<PracticeSessionEntity>>
 }

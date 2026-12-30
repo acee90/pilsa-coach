@@ -60,6 +60,43 @@ data class BeforeAfterPair(
     val todayBlob: ByteArray,
 )
 
+data class MetricAverageItem(
+    val metric: ScoringMetric,
+    val averageScore: Float,
+)
+
+data class ScoreDistribution(
+    val perfectCount: Int = 0, // >= 90f
+    val steadyCount: Int = 0,  // 80f..<90f
+    val goodCount: Int = 0,    // 70f..<80f
+    val polishCount: Int = 0,  // < 70f
+) {
+    val total: Int get() = perfectCount + steadyCount + goodCount + polishCount
+
+    companion object {
+        fun fromScores(scores: Iterable<Float>): ScoreDistribution {
+            var perfect = 0
+            var steady = 0
+            var good = 0
+            var polish = 0
+            for (score in scores) {
+                when {
+                    score >= 90f -> perfect++
+                    score >= 80f -> steady++
+                    score >= 70f -> good++
+                    else -> polish++
+                }
+            }
+            return ScoreDistribution(
+                perfectCount = perfect,
+                steadyCount = steady,
+                goodCount = good,
+                polishCount = polish,
+            )
+        }
+    }
+}
+
 data class SessionReportData(
     val sessionId: Long,
     val sessionType: String,
@@ -71,6 +108,9 @@ data class SessionReportData(
     val praiseMessages: List<String>,
     val structureDeltas: List<StructureDeltaItem>,
     val beforeAfterPairs: List<BeforeAfterPair>,
+    val previousAverageScore: Float? = null,
+    val metricAverages: List<MetricAverageItem> = emptyList(),
+    val scoreDistribution: ScoreDistribution = ScoreDistribution(),
 )
 
 @Singleton
@@ -547,6 +587,34 @@ class SessionRepository @Inject constructor(
 
         val goalMetDays = streakDao.getAllGoalMetDays()
         val streakDays = StreakCalculator.computeCurrentStreak(goalMetDays, LocalDate.now().toEpochDay())
+        val previousAverageScore = sessionDao.getPreviousCompletedAverageScore(sessionId)
+        val metricAverages = if (independentAttempts.isNotEmpty()) {
+            listOf(
+                MetricAverageItem(
+                    metric = ScoringMetric.ALIGNMENT,
+                    averageScore = independentAttempts.map { it.scoreAlignment }.average().toFloat(),
+                ),
+                MetricAverageItem(
+                    metric = ScoringMetric.SIZE,
+                    averageScore = independentAttempts.map { it.scoreSize }.average().toFloat(),
+                ),
+                MetricAverageItem(
+                    metric = ScoringMetric.SHAPE,
+                    averageScore = independentAttempts.map { it.scoreSimilarity }.average().toFloat(),
+                ),
+                MetricAverageItem(
+                    metric = ScoringMetric.ZONE_BALANCE,
+                    averageScore = independentAttempts.map { it.scoreZoneBalance }.average().toFloat(),
+                ),
+                MetricAverageItem(
+                    metric = ScoringMetric.TILT,
+                    averageScore = independentAttempts.map { it.scoreTilt }.average().toFloat(),
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        val scoreDistribution = ScoreDistribution.fromScores(independentAttempts.map { it.scoreTotal })
 
         SessionReportData(
             sessionId = sessionId,
@@ -559,6 +627,9 @@ class SessionRepository @Inject constructor(
             praiseMessages = praiseMessages,
             structureDeltas = structureDeltas,
             beforeAfterPairs = beforeAfterPairs,
+            previousAverageScore = previousAverageScore,
+            metricAverages = metricAverages,
+            scoreDistribution = scoreDistribution,
         )
     }
 

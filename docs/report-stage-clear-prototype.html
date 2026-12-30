@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>필사코치 · 랭크 및 세부 통계 정산 UI 시안 (3종 레퍼런스)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #F4F7F5;
+      --foreground: #1B1D1C;
+      --card: #FFFFFF;
+      --border: #D4E4DD;
+      --muted-foreground: #55605B;
+      --primary: #1E5B49;
+      --primary-foreground: #FFFFFF;
+      --pilsa-paper: #FDFEFC;
+      --pilsa-tint: #EFF5F1;
+      --pilsa-elevated: #FFFFFF;
+      --pilsa-ink: #1B1D1C;
+      --pilsa-muted: #55605B;
+      --pilsa-green: #1E5B49;
+      --pilsa-green-mid: #3B7A67;
+      --pilsa-line: #A9CDBF;
+      --pilsa-line-faint: #CFE3DA;
+      --pilsa-mat: #2F6554;
+      --pilsa-mat-deep: #1D4236;
+      --pilsa-red: #B5371F;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-stamp: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Tablet device bezel */
+    .tablet-frame {
+      width: 100%;
+      max-width: 400px;
+      border-radius: 18px;
+      background: #1B1D1C;
+      padding: 10px;
+      box-shadow: 0 22px 46px rgba(17, 29, 25, 0.2), 0 4px 12px rgba(17, 29, 25, 0.12);
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .tablet-screen {
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      min-height: 706px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+
+    .screen-paper {
+      background: var(--pilsa-paper);
+      color: var(--pilsa-ink);
+    }
+
+    .screen-mat {
+      background-color: var(--pilsa-mat-deep);
+      background-image:
+        linear-gradient(rgba(169, 205, 191, 0.075) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(169, 205, 191, 0.075) 1px, transparent 1px),
+        linear-gradient(rgba(169, 205, 191, 0.13) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(169, 205, 191, 0.13) 1px, transparent 1px);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+      background-position: -1px -1px;
+      color: var(--pilsa-ink);
+    }
+
+    .notebook-header {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 15px,
+          rgba(169, 205, 191, 0.22) 15px,
+          rgba(169, 205, 191, 0.22) 16px
+        ),
+        linear-gradient(180deg, #F3F8F5 0%, #FDFEFC 100%);
+    }
+
+    .pilsa-card {
+      border-radius: 4px;
+      border: 1px solid var(--pilsa-line);
+      background: var(--pilsa-elevated);
+    }
+
+    .pilsa-btn-primary {
+      border-radius: 4px;
+      background: var(--pilsa-green);
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 11px 8px;
+      text-align: center;
+      border: 1px solid var(--pilsa-green);
+    }
+
+    .pilsa-btn-outline {
+      border-radius: 4px;
+      background: transparent;
+      color: var(--pilsa-green);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 11px 8px;
+      text-align: center;
+      border: 1px solid var(--pilsa-line);
+    }
+
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      line-height: 1;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 4px;
+    }
+
+    .dotted-leader {
+      flex: 1;
+      border-bottom: 1.5px dotted var(--pilsa-line);
+      margin: 0 8px 4px;
+      min-width: 20px;
+    }
+
+    /* Stroke comparison cell */
+    .stroke-cell {
+      border-radius: 4px;
+      border: 1px solid var(--pilsa-line);
+      background: var(--pilsa-paper);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stroke-cell::before,
+    .stroke-cell::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .stroke-cell::before {
+      top: 50%;
+      left: 0;
+      right: 0;
+      border-top: 1px dashed rgba(85, 96, 91, 0.25);
+    }
+
+    .stroke-cell::after {
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      border-left: 1px dashed rgba(85, 96, 91, 0.25);
+    }
+
+    /* ====================
+       Animation primitives
+       ==================== */
+    .anim-item {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 280ms var(--ease-out-expo), transform 340ms var(--ease-out-expo);
+      will-change: opacity, transform;
+    }
+    .anim-item.is-in { opacity: 1; transform: translateY(0); }
+
+    .anim-row {
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: opacity 240ms var(--ease-out-expo), transform 280ms var(--ease-out-expo);
+      will-change: opacity, transform;
+    }
+    .anim-row.is-in { opacity: 1; transform: translateX(0); }
+
+    .anim-sheet {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 340ms var(--ease-out-expo), transform 440ms var(--ease-out-expo);
+      will-change: opacity, transform;
+    }
+    .anim-sheet.is-in { opacity: 1; transform: translateY(0); }
+
+    .anim-wipe {
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 380ms var(--ease-out-expo);
+      will-change: transform;
+    }
+    .anim-wipe.is-in { transform: scaleX(1); }
+
+    .anim-bar {
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 420ms var(--ease-out-expo);
+      will-change: transform;
+    }
+    .anim-bar.is-in { transform: scaleX(1); }
+
+    .anim-pop {
+      opacity: 0;
+      transform: scale(0.84);
+      transition: opacity 200ms var(--ease-out-expo), transform 240ms var(--ease-out-expo);
+    }
+    .anim-pop.is-in { opacity: 1; transform: scale(1); }
+
+    /* Concept 1: Coach Red Ink Stamp */
+    .ink-stamp {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 72px;
+      height: 72px;
+      border-radius: 4px;
+      border: 2.5px solid var(--pilsa-red);
+      color: var(--pilsa-red);
+      background: rgba(253, 254, 252, 0.96);
+      box-shadow: inset 0 0 0 2px #FDFEFC, inset 0 0 0 3.2px var(--pilsa-red);
+      transform: scale(1.65) rotate(-9deg);
+      opacity: 0;
+      transition: transform 180ms var(--ease-stamp), opacity 130ms ease-out;
+      will-change: transform, opacity;
+    }
+    .ink-stamp.is-in {
+      transform: scale(1) rotate(-5deg);
+      opacity: 1;
+    }
+
+    .stamp-ripple {
+      position: absolute;
+      inset: -4px;
+      border-radius: 6px;
+      border: 1.5px solid var(--pilsa-red);
+      opacity: 0;
+      transform: scale(0.85);
+      pointer-events: none;
+    }
+    .stamp-ripple.is-fire {
+      animation: stampRipple 420ms var(--ease-out-expo) forwards;
+    }
+    @keyframes stampRipple {
+      0% { opacity: 0.45; transform: scale(0.9); }
+      100% { opacity: 0; transform: scale(1.28); }
+    }
+
+    /* Concept 2: Giant Rank Letter Emblem inside Ring */
+    .hero-rank-letter {
+      transform: scale(1.35);
+      opacity: 0;
+      transition: transform 240ms var(--ease-out-expo), opacity 180ms ease-out;
+      will-change: transform, opacity;
+    }
+    .hero-rank-letter.is-in {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    /* Concept 3: Debriefing Rank Tile */
+    .ledger-rank-tile {
+      transform: scale(1.22);
+      opacity: 0;
+      transition: transform 220ms var(--ease-out-expo), opacity 160ms ease-out;
+    }
+    .ledger-rank-tile.is-in {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    /* Instant snap for Tap-to-Skip & Reduce Motion */
+    .is-skipped .anim-item,
+    .is-skipped .anim-row,
+    .is-skipped .anim-sheet,
+    .is-skipped .anim-wipe,
+    .is-skipped .anim-bar,
+    .is-skipped .anim-pop,
+    .is-skipped .ink-stamp,
+    .is-skipped .hero-rank-letter,
+    .is-skipped .ledger-rank-tile,
+    .is-skipped .arc-progress {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    .is-reduced .tablet-screen {
+      animation: reducedFade 180ms ease-out forwards;
+    }
+    .is-reduced .anim-item,
+    .is-reduced .anim-row,
+    .is-reduced .anim-sheet,
+    .is-reduced .anim-wipe,
+    .is-reduced .anim-bar,
+    .is-reduced .anim-pop,
+    .is-reduced .ink-stamp,
+    .is-reduced .hero-rank-letter,
+    .is-reduced .ledger-rank-tile,
+    .is-reduced .arc-progress {
+      transition: none !important;
+      animation: none !important;
+    }
+    @keyframes reducedFade {
+      from { opacity: 0.35; }
+      to { opacity: 1; }
+    }
+
+    .ctrl-tab {
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .ctrl-tab[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-[1320px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="space-y-1">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)]">
+          필사코치 · 랭크 및 세부 통계 정산 UI 시안 (3종 레퍼런스)
+        </h1>
+        <span class="text-xs px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] tabular-nums">
+          Cuphead · Cytus II / DJMAX · GT7 / AC6 기반
+        </span>
+      </div>
+      <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+        실제 게임에서 검증된 3가지 정산 리포트 구조(성적표 빌드업, 대형 랭크+판정 분포, 텔레메트리 명세표)를 필사코치의 <strong>3색 노트 규칙(초록/검정/빨강)</strong>과 <strong>5대 기하 지표</strong>에 맞춰 재해석했습니다.
+      </p>
+    </header>
+
+    <!-- Control Bar -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- View Mode Tabs -->
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="시안 선택">
+          <button type="button" data-mode="1" aria-pressed="false"
+            class="ctrl-tab text-xs font-semibold px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+            시안 1 · 성적표 빌드업 (Cuphead)
+          </button>
+          <button type="button" data-mode="2" aria-pressed="true"
+            class="ctrl-tab text-xs font-semibold px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+            시안 2 · 대형 랭크 + 판정 분포 (Cytus / DJMAX)
+          </button>
+          <button type="button" data-mode="3" aria-pressed="false"
+            class="ctrl-tab text-xs font-semibold px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+            시안 3 · 정산 명세표 (GT7 / AC6)
+          </button>
+          <button type="button" data-mode="all" aria-pressed="false"
+            class="ctrl-tab text-xs font-semibold px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+            3안 나란히 비교
+          </button>
+        </div>
+
+        <!-- Replay & Reduce Motion -->
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">
+            <input id="reduceMotionToggle" type="checkbox" class="accent-[var(--primary)] cursor-pointer" />
+            <span>애니메이션 줄이기</span>
+          </label>
+          <button type="button" id="replayBtn"
+            class="text-xs font-semibold px-3.5 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer flex items-center gap-1.5">
+            <span>↻</span>
+            <span>다시 재생</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <!-- Score Presets -->
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="점수 시나리오">
+          <span class="text-xs text-[var(--muted-foreground)] mr-1">점수 시나리오</span>
+          <button type="button" data-preset="91" aria-pressed="true"
+            class="ctrl-tab text-xs font-medium px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer tabular-nums">
+            91점 (S · 우수)
+          </button>
+          <button type="button" data-preset="82" aria-pressed="false"
+            class="ctrl-tab text-xs font-medium px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer tabular-nums">
+            82점 (A · 양호)
+          </button>
+          <button type="button" data-preset="64" aria-pressed="false"
+            class="ctrl-tab text-xs font-medium px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer tabular-nums">
+            64점 (B · 완주)
+          </button>
+        </div>
+
+        <span class="text-xs text-[var(--muted-foreground)]">
+          프리뷰 화면을 클릭하면 즉시 스킵(Tap to Skip)됩니다.
+        </span>
+      </div>
+    </section>
+
+    <!-- Preview Stage -->
+    <main id="previewGrid" class="grid grid-cols-1 gap-6 justify-items-center">
+      <!-- Concept 1 -->
+      <section id="wrap1" class="w-full flex flex-col items-center gap-2.5">
+        <div class="w-full max-w-[400px] flex items-center justify-between text-xs px-1">
+          <span class="font-semibold text-[var(--foreground)]">시안 1 · 성적표 빌드업 &amp; 인감 도장</span>
+          <span class="text-[var(--muted-foreground)]">Ref: Cuphead</span>
+        </div>
+        <div class="tablet-frame" data-frame="1" title="클릭하면 애니메이션을 즉시 건너뜁니다">
+          <div class="tablet-screen screen-paper" id="screen1"></div>
+        </div>
+      </section>
+
+      <!-- Concept 2 -->
+      <section id="wrap2" class="w-full hidden flex-col items-center gap-2.5">
+        <div class="w-full max-w-[400px] flex items-center justify-between text-xs px-1">
+          <span class="font-semibold text-[var(--foreground)]">시안 2 · 대형 랭크 히어로 &amp; 판정 분포</span>
+          <span class="text-[var(--muted-foreground)]">Ref: Cytus II / DJMAX</span>
+        </div>
+        <div class="tablet-frame" data-frame="2" title="클릭하면 애니메이션을 즉시 건너뜁니다">
+          <div class="tablet-screen screen-paper" id="screen2"></div>
+        </div>
+      </section>
+
+      <!-- Concept 3 -->
+      <section id="wrap3" class="w-full hidden flex-col items-center gap-2.5">
+        <div class="w-full max-w-[400px] flex items-center justify-between text-xs px-1">
+          <span class="font-semibold text-[var(--foreground)]">시안 3 · 텔레메트리 정산 명세표</span>
+          <span class="text-[var(--muted-foreground)]">Ref: GT7 / Armored Core VI</span>
+        </div>
+        <div class="tablet-frame" data-frame="3" title="클릭하면 애니메이션을 즉시 건너뜁니다">
+          <div class="tablet-screen screen-mat" id="screen3"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Reference Comparison Matrix -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4">
+      <h2 class="text-xs font-semibold text-[var(--muted-foreground)] mb-3">3종 레퍼런스 연출 및 필사코치 적합도 비교</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="p-3 rounded border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--foreground)]">1. Cuphead · 성적표 빌드업</span>
+            <span class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">~1.45초</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            항목이 위에서부터 <strong>점선 리더로 하나씩 체크(✓/!)</strong>된 뒤 마지막에 총점과 빨간 인감 도장이 쾅 찍히는 상향식 클라이맥스. 아날로그 공책 컨셉과 가장 자연스럽게 맞습니다.
+          </p>
+        </div>
+          <div class="p-3 rounded border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-[var(--foreground)]">2. Cytus II / DJMAX · 랭크+판정</span>
+              <span class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">~2.06초</span>
+            </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            상단에 <strong>거대한 S/A/B 랭크 링</strong>이 먼저 꽂히고, 리듬게임 판정표처럼 <strong>완벽·안정·양호·보완 글자 수</strong>를 막대와 카운터로 보여줍니다. 게임다운 타격감과 성취감이 가장 큽니다.
+          </p>
+        </div>
+        <div class="p-3 rounded border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--foreground)]">3. GT7 / AC6 · 정산 명세표</span>
+            <span class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">~1.35초</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            어두운 책상 고무판 위에 흰 명세표가 올라오며 <strong>이전→오늘 점수와 증감(±)</strong>을 표로 스캔합니다. 이전 시안의 녹색 매트 감성을 정갈하게 살리고 성장 분석력이 뛰어납니다.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const PRESETS = {
+      91: {
+        score: 91,
+        prevScore: 86,
+        rank: "S",
+        gradeKo: "우수",
+        courseLabel: "오늘의 10분 코스",
+        streak: "7일 연속",
+        chars: 24,
+        elapsed: "9분 42초",
+        metrics: [
+          { name: "정렬", prev: 87, today: 94 },
+          { name: "크기", prev: 85, today: 89 },
+          { name: "형태", prev: 88, today: 92 },
+          { name: "균형", prev: 84, today: 88 },
+          { name: "기울기", prev: 86, today: 92 },
+        ],
+        tiers: [
+          { label: "완벽", range: "90+", count: 11, color: "#1E5B49" },
+          { label: "안정", range: "80+", count: 9,  color: "#3B7A67" },
+          { label: "양호", range: "70+", count: 3,  color: "#7FB3A1" },
+          { label: "보완", range: "<70", count: 1,  color: "#B5371F" },
+        ],
+        deltas: [
+          { ch: "가", label: "가로형", score: 93, delta: 7 },
+          { ch: "고", label: "세로형", score: 90, delta: 4 },
+          { ch: "관", label: "복합 받침", score: 86, delta: 5 },
+        ],
+        praise: "지난 세션보다 '가'의 정렬이 +7점 올랐어요! 줄맞춤과 크기 균형이 안정적입니다.",
+        compareChar: "가",
+        compareStruct: "가로 결합형",
+        baselineScore: 68,
+        todayScore: 93,
+      },
+      82: {
+        score: 82,
+        prevScore: 78,
+        rank: "A",
+        gradeKo: "양호",
+        courseLabel: "오늘의 10분 코스",
+        streak: "3일 연속",
+        chars: 20,
+        elapsed: "10분 15초",
+        metrics: [
+          { name: "정렬", prev: 81, today: 85 },
+          { name: "크기", prev: 79, today: 81 },
+          { name: "형태", prev: 80, today: 84 },
+          { name: "균형", prev: 76, today: 79 },
+          { name: "기울기", prev: 77, today: 81 },
+        ],
+        tiers: [
+          { label: "완벽", range: "90+", count: 4,  color: "#1E5B49" },
+          { label: "안정", range: "80+", count: 10, color: "#3B7A67" },
+          { label: "양호", range: "70+", count: 4,  color: "#7FB3A1" },
+          { label: "보완", range: "<70", count: 2,  color: "#B5371F" },
+        ],
+        deltas: [
+          { ch: "가", label: "가로형", score: 84, delta: 3 },
+          { ch: "달", label: "받침 세로형", score: 81, delta: 5 },
+          { ch: "능", label: "받침 가로형", score: 78, delta: 0 },
+        ],
+        praise: "오늘 '받침 가로형' 조합에서 처음으로 80점을 넘겼어요.",
+        compareChar: "가",
+        compareStruct: "가로 결합형",
+        baselineScore: 64,
+        todayScore: 84,
+      },
+      64: {
+        score: 64,
+        prevScore: 65,
+        rank: "B",
+        gradeKo: "완주",
+        courseLabel: "오늘의 10분 코스",
+        streak: "1일 연속",
+        chars: 18,
+        elapsed: "11분 08초",
+        metrics: [
+          { name: "정렬", prev: 66, today: 68 },
+          { name: "크기", prev: 64, today: 62 },
+          { name: "형태", prev: 63, today: 65 },
+          { name: "균형", prev: 63, today: 58 },
+          { name: "기울기", prev: 65, today: 67 },
+        ],
+        tiers: [
+          { label: "완벽", range: "90+", count: 1, color: "#1E5B49" },
+          { label: "안정", range: "80+", count: 3, color: "#3B7A67" },
+          { label: "양호", range: "70+", count: 6, color: "#7FB3A1" },
+          { label: "보완", range: "<70", count: 8, color: "#B5371F" },
+        ],
+        deltas: [
+          { ch: "과", label: "혼합형", score: 66, delta: 2 },
+          { ch: "관", label: "복합 받침", score: 59, delta: -3 },
+        ],
+        praise: "오늘 목표 분량 10분 코스를 꾸준히 완주했어요! 다음은 '균형' 위주로 가볍게 다듬어 봐요.",
+        compareChar: "가",
+        compareStruct: "가로 결합형",
+        baselineScore: 58,
+        todayScore: 66,
+      },
+    };
+
+    function gaStrokeSvg(variant, score, sizeClass = "w-14 h-14") {
+      if (variant === "baseline") {
+        return `
+          <svg viewBox="0 0 100 100" class="${sizeClass}" aria-label="Day 1 가 손글씨">
+            <path d="M 22 31 L 47 26 C 48 41 44 57 31 74" fill="none" stroke="#1B1D1C" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.86" />
+            <path d="M 59 19 C 60 39 58 60 56 80" fill="none" stroke="#1B1D1C" stroke-width="3.6" stroke-linecap="round" opacity="0.86" />
+            <path d="M 58 51 L 78 46" fill="none" stroke="#1B1D1C" stroke-width="3.4" stroke-linecap="round" opacity="0.86" />
+          </svg>`;
+      }
+      const isHigh = score >= 85;
+      const d1 = isHigh ? "M 22 29 L 47 29 C 47 46 41 62 27 73" : "M 22 30 L 47 28 C 47 45 41 60 28 73";
+      const d2 = isHigh ? "M 64 19 L 64 81" : "M 63 19 C 63 40 62 60 62 80";
+      const d3 = isHigh ? "M 64 49 L 81 49" : "M 63 50 L 80 48";
+      return `
+        <svg viewBox="0 0 100 100" class="${sizeClass}" aria-label="오늘 가 손글씨">
+          <path d="${d1}" fill="none" stroke="#1B1D1C" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${d2}" fill="none" stroke="#1B1D1C" stroke-width="3.7" stroke-linecap="round" />
+          <path d="${d3}" fill="none" stroke="#1B1D1C" stroke-width="3.7" stroke-linecap="round" />
+        </svg>`;
+    }
+
+    function fmtDelta(delta) {
+      if (delta > 0) return { text: `+${delta}`, color: "var(--pilsa-green)" };
+      if (delta < 0) return { text: `${delta}`, color: "var(--pilsa-red)" };
+      return { text: "0", color: "var(--pilsa-muted)" };
+    }
+
+    function buildCompareStrip(d, compact = false) {
+      const diff = d.todayScore - d.baselineScore;
+      const diffLabel = diff > 0 ? `+${diff}점` : diff < 0 ? `${diff}점` : "유지";
+      const cellPx = compact ? "w-[56px] h-[56px]" : "w-[62px] h-[62px]";
+      const svgCls = compact ? "w-11 h-11" : "w-12 h-12";
+      return `
+        <div class="pilsa-card px-3 py-2 flex items-center justify-between gap-2">
+          <div class="space-y-0.5 min-w-0">
+            <div class="text-xs font-bold" style="color: var(--pilsa-green);">Day 1 vs 오늘 · '${d.compareChar}'</div>
+            <div class="text-[11px] tabular-nums" style="color: var(--pilsa-muted);">${d.baselineScore}점 → ${d.todayScore}점 (${d.compareStruct})</div>
+            <span class="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded-[3px] tabular-nums mt-0.5"
+              style="background: rgba(30,91,73,0.11); color: var(--pilsa-green);">${diffLabel}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div class="stroke-cell ${cellPx}">${gaStrokeSvg("baseline", d.baselineScore, svgCls)}</div>
+            <span class="text-xs font-bold" style="color: var(--pilsa-line);">→</span>
+            <div class="stroke-cell ${cellPx}">${gaStrokeSvg("today", d.todayScore, svgCls)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       CONCEPT 1: Cuphead-style Sequential Scorecard & Red Ink Stamp
+       ============================================================ */
+    function buildConcept1Html(d) {
+      const totalDelta = d.score - d.prevScore;
+      const td = fmtDelta(totalDelta);
+      const isWarn = d.score < 70;
+
+      return `
+        <div class="flex flex-col min-h-[706px]">
+          <!-- Notebook Top Header -->
+          <div class="notebook-header px-5 pt-5 pb-3 space-y-2">
+            <div class="anim-item flex items-center justify-between" data-step="header">
+              <div class="flex items-center gap-2">
+                <span class="stage-pill" style="background: var(--pilsa-green); color: #FFFFFF;">STAGE CLEAR</span>
+                <span class="text-xs font-semibold" style="color: var(--pilsa-green);">${d.courseLabel}</span>
+              </div>
+              <span class="text-xs font-medium tabular-nums" style="color: var(--pilsa-muted);">${d.streak}</span>
+            </div>
+            <div class="anim-wipe h-[1.5px] w-full" style="background: var(--pilsa-green);" data-step="top-rule"></div>
+          </div>
+
+          <div class="px-5 py-3 flex-1 flex flex-col justify-between gap-3">
+            <div class="space-y-3">
+              <!-- Sequential Scorecard Rubric (Dotted Leaders) -->
+              <div class="pilsa-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between pb-1.5" style="border-bottom: 1px solid var(--pilsa-line-faint);">
+                  <span class="text-xs font-bold tracking-wide" style="color: var(--pilsa-ink);">채점 항목별 확인</span>
+                  <span class="text-[11px] tabular-nums" style="color: var(--pilsa-muted);">완료 ${d.chars}자 · ${d.elapsed}</span>
+                </div>
+
+                <div class="space-y-2.5 py-0.5">
+                  ${d.metrics.map((m, i) => {
+                    const bad = m.today < 70;
+                    const markColor = bad ? "var(--pilsa-red)" : "var(--pilsa-green)";
+                    const markChar = bad ? "!" : "✓";
+                    return `
+                      <div class="anim-row flex items-center text-sm" data-step="row-${i}">
+                        <span class="font-semibold w-12 shrink-0" style="color: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-ink)'};">${m.name}</span>
+                        <span class="dotted-leader"></span>
+                        <span class="font-bold tabular-nums w-12 text-right mr-2" id="c1-m-${i}" style="color: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-ink)'};">${m.today}점</span>
+                        <span class="anim-pop w-5 h-5 rounded-[3px] inline-flex items-center justify-center text-xs font-bold shrink-0"
+                          data-step="mark-${i}"
+                          style="background: ${bad ? 'rgba(181,55,31,0.12)' : 'rgba(30,91,73,0.12)'}; color: ${markColor};">
+                          ${markChar}
+                        </span>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+
+                <!-- Grand Total Divider -->
+                <div class="anim-wipe h-[1.5px] w-full my-1" style="background: var(--pilsa-ink);" data-step="total-rule"></div>
+
+                <!-- Grand Total + Climax Stamp -->
+                <div class="anim-item flex items-center justify-between pt-1" data-step="total-box">
+                  <div class="space-y-1">
+                    <div class="text-xs font-medium" style="color: var(--pilsa-muted);">최종 평균 점수</div>
+                    <div class="flex items-baseline gap-1.5">
+                      <span class="tabular-nums font-bold tracking-tight" id="c1-total"
+                        style="font-size: 46px; line-height: 1; color: ${isWarn ? 'var(--pilsa-ink)' : 'var(--pilsa-green)'};">0</span>
+                      <span class="text-base font-semibold" style="color: var(--pilsa-muted);">점</span>
+                    </div>
+                    <div class="text-xs tabular-nums" style="color: var(--pilsa-muted);">
+                      이전 대비 <strong style="color: ${td.color};">${td.text}점</strong>
+                    </div>
+                  </div>
+
+                  <!-- Red Ink Seal Stamp (Climax) -->
+                  <div class="relative pr-1 shrink-0">
+                    <div class="stamp-ripple" id="c1-ripple"></div>
+                    <div class="ink-stamp" data-step="stamp" aria-label="${d.gradeKo} ${d.rank} 등급 도장">
+                      <span class="text-[11px] font-bold tracking-widest leading-none">${d.gradeKo}</span>
+                      <span class="text-[26px] font-bold leading-none mt-0.5 tabular-nums">${d.rank}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Structure Deltas -->
+              <div class="anim-item flex flex-wrap gap-1.5" data-step="chips">
+                ${d.deltas.map(item => {
+                  const dl = fmtDelta(item.delta);
+                  return `
+                    <span class="text-xs px-2 py-1 rounded-[4px] tabular-nums"
+                      style="background: var(--pilsa-elevated); border: 1px solid var(--pilsa-line); color: var(--pilsa-ink);">
+                      <strong style="color: var(--pilsa-green);">${item.ch}</strong> ${item.label} · ${item.score}
+                      <strong style="color: ${dl.color};">(${dl.text})</strong>
+                    </span>
+                  `;
+                }).join("")}
+              </div>
+
+              <!-- Coach Praise -->
+              <div class="anim-item px-3 py-2 rounded-[4px] text-xs leading-relaxed font-medium" data-step="praise"
+                style="background: var(--pilsa-tint); border-left: 3px solid ${isWarn ? 'var(--pilsa-red)' : 'var(--pilsa-green)'}; color: var(--pilsa-ink);">
+                ${d.praise}
+              </div>
+
+              <!-- Day 1 Compare -->
+              <div class="anim-item" data-step="compare">
+                ${buildCompareStrip(d, true)}
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="anim-item flex gap-2 pt-1 pb-2" data-step="actions">
+              <div class="pilsa-btn-outline flex-1">약점 분석 보기</div>
+              <div class="pilsa-btn-primary flex-1">홈으로 돌아가기</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       CONCEPT 2: Rhythm Game Hero Rank & Judgment Distribution
+       (Ref: Cytus II / DJMAX)
+       ============================================================ */
+    function buildConcept2Html(d) {
+      const totalDelta = d.score - d.prevScore;
+      const td = fmtDelta(totalDelta);
+      const isWarn = d.score < 70;
+      const totalChars = d.tiers.reduce((acc, t) => acc + t.count, 0);
+      const maxMetric = Math.max(...d.metrics.map(m => m.today));
+      const radius = 44;
+      const circ = 2 * Math.PI * radius;
+      const offset = circ * (1 - d.score / 100);
+
+      return `
+        <div class="flex flex-col min-h-[706px]">
+          <!-- Crisp Top Result Bar -->
+          <div class="px-5 pt-5 pb-2.5 space-y-2">
+            <div class="anim-item flex items-center justify-between" data-step="header">
+              <div class="flex items-center gap-2">
+                <span class="stage-pill" style="background: var(--pilsa-ink); color: #FFFFFF;">RESULT</span>
+                <span class="text-xs font-semibold" style="color: var(--pilsa-ink);">${d.courseLabel}</span>
+              </div>
+              <span class="text-xs font-semibold tabular-nums" style="color: var(--pilsa-green);">${d.streak}</span>
+            </div>
+            <div class="anim-wipe h-[1.5px] w-full" style="background: var(--pilsa-green);" data-step="top-rule"></div>
+          </div>
+
+          <div class="px-5 py-2.5 flex-1 flex flex-col justify-between gap-3">
+            <div class="space-y-3">
+              <!-- Hero 2-Col Rank Ring + Score -->
+              <div class="anim-item pilsa-card p-4 flex items-center gap-4" data-step="hero">
+                <!-- Precision Rank Ring -->
+                <div class="relative w-[108px] h-[108px] shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 108 108" class="w-[108px] h-[108px] -rotate-90">
+                    <circle cx="54" cy="54" r="${radius}" fill="none" stroke="#EFF5F1" stroke-width="8"></circle>
+                    <circle class="arc-progress" id="c2-arc" cx="54" cy="54" r="${radius}" fill="none"
+                      stroke="${isWarn ? '#B5371F' : '#1E5B49'}" stroke-width="8" stroke-linecap="butt"
+                      stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${circ.toFixed(2)}"
+                      data-target-offset="${offset.toFixed(2)}"
+                      style="transition: stroke-dashoffset 720ms var(--ease-out-expo);"></circle>
+                  </svg>
+                  <div class="hero-rank-letter absolute inset-0 flex flex-col items-center justify-center" data-step="rank">
+                    <span class="font-bold leading-none tabular-nums"
+                      style="font-size: 46px; color: ${isWarn ? 'var(--pilsa-red)' : 'var(--pilsa-green)'};">${d.rank}</span>
+                    <span class="text-[11px] font-semibold mt-0.5" style="color: var(--pilsa-muted);">${d.gradeKo}</span>
+                  </div>
+                </div>
+
+                <!-- Right Score Summary -->
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="text-xs font-medium" style="color: var(--pilsa-muted);">종합 점수</div>
+                  <div class="flex items-baseline gap-1">
+                    <span class="tabular-nums font-bold tracking-tight" id="c2-total"
+                      style="font-size: 40px; line-height: 1; color: var(--pilsa-ink);">0</span>
+                    <span class="text-sm font-semibold" style="color: var(--pilsa-muted);">/ 100</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-[3px] tabular-nums"
+                      style="background: ${totalDelta >= 0 ? 'rgba(30,91,73,0.12)' : 'rgba(181,55,31,0.12)'}; color: ${td.color};">
+                      이전 대비 ${td.text}점
+                    </span>
+                    <span class="text-[11px] tabular-nums" style="color: var(--pilsa-muted);">${d.chars}자 · ${d.elapsed}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4-Bucket Judgment Distribution (Rhythm Game Signature) -->
+              <div class="anim-item pilsa-card p-3.5 space-y-2.5" data-step="dist">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold" style="color: var(--pilsa-ink);">글자 판정 분포</span>
+                  <span class="text-[11px] tabular-nums" style="color: var(--pilsa-muted);">총 ${totalChars}자 평가</span>
+                </div>
+
+                <!-- Stacked Proportional Bar -->
+                <div class="anim-bar h-3.5 w-full flex rounded-[3px] overflow-hidden" data-step="dist-bar" style="background: var(--pilsa-tint);">
+                  ${d.tiers.map(t => {
+                    const pct = (t.count / totalChars) * 100;
+                    return `<div style="width: ${pct.toFixed(2)}%; background: ${t.color};" title="${t.label} ${t.count}자"></div>`;
+                  }).join("")}
+                </div>
+
+                <!-- 4 Count Boxes -->
+                <div class="grid grid-cols-4 gap-1.5">
+                  ${d.tiers.map((t, i) => `
+                    <div class="anim-pop rounded-[4px] py-2 px-1 text-center" data-step="tier-${i}"
+                      style="background: var(--pilsa-tint); border-top: 2.5px solid ${t.color};">
+                      <div class="text-[11px] font-semibold" style="color: ${t.color};">${t.label}</div>
+                      <div class="text-lg font-bold tabular-nums leading-tight mt-0.5" style="color: var(--pilsa-ink);">${t.count}</div>
+                      <div class="text-[11px] tabular-nums" style="color: var(--pilsa-muted);">${t.range}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+
+              <!-- Compact 5-Metric Bars -->
+              <div class="anim-item pilsa-card p-3.5 space-y-2" data-step="metrics">
+                <div class="text-xs font-bold" style="color: var(--pilsa-ink);">5대 기하 지표</div>
+                <div class="space-y-1.5">
+                  ${d.metrics.map((m, i) => {
+                    const bad = m.today < 70;
+                    const barColor = bad ? "var(--pilsa-red)" : (m.today === maxMetric ? "var(--pilsa-green)" : "var(--pilsa-green-mid)");
+                    return `
+                      <div class="flex items-center gap-2 text-xs">
+                        <span class="w-10 font-medium shrink-0" style="color: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-ink)'};">${m.name}</span>
+                        <div class="flex-1 h-2 rounded-[2px] overflow-hidden" style="background: var(--pilsa-tint);">
+                          <div class="anim-bar h-full" data-step="mbar-${i}" style="width: ${m.today}%; background: ${barColor};"></div>
+                        </div>
+                        <span class="w-7 text-right font-bold tabular-nums" style="color: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-ink)'};">${m.today}</span>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+
+              <!-- Praise + Day 1 Strip -->
+              <div class="anim-item px-3 py-2 rounded-[4px] text-xs leading-relaxed font-medium" data-step="praise"
+                style="background: var(--pilsa-tint); border-left: 3px solid ${isWarn ? 'var(--pilsa-red)' : 'var(--pilsa-green)'}; color: var(--pilsa-ink);">
+                ${d.praise}
+              </div>
+
+              <div class="anim-item" data-step="compare">
+                ${buildCompareStrip(d, true)}
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="anim-item flex gap-2 pt-1 pb-2" data-step="actions">
+              <div class="pilsa-btn-outline flex-1">약점 분석 보기</div>
+              <div class="pilsa-btn-primary flex-1">홈으로 돌아가기</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       CONCEPT 3: Telemetry Debriefing Ledger
+       (Ref: Gran Turismo 7 / Armored Core VI)
+       ============================================================ */
+    function buildConcept3Html(d) {
+      const totalDelta = d.score - d.prevScore;
+      const td = fmtDelta(totalDelta);
+      const isWarn = d.score < 70;
+
+      return `
+        <div class="flex flex-col min-h-[706px]">
+          <!-- Dark Desk Mat Debriefing Header -->
+          <div class="px-5 pt-5 pb-3.5 space-y-2.5">
+            <div class="anim-item flex items-center justify-between gap-2" data-step="header">
+              <div class="space-y-0.5 min-w-0">
+                <div class="text-[11px] font-bold tracking-[0.14em]" style="color: #A9CDBF;">COURSE DEBRIEFING</div>
+                <div class="text-base font-bold text-white leading-tight">오늘의 연습 정산표</div>
+                <div class="text-[11px] tabular-nums" style="color: rgba(207,227,218,0.8);">${d.courseLabel} · ${d.chars}자 · ${d.elapsed} · ${d.streak}</div>
+              </div>
+              <div class="ledger-rank-tile shrink-0 w-[56px] h-[56px] rounded-[4px] flex flex-col items-center justify-center"
+                data-step="rank"
+                style="background: ${isWarn ? 'var(--pilsa-red)' : '#FDFEFC'}; color: ${isWarn ? '#FFFFFF' : 'var(--pilsa-green)'}; border: 1px solid rgba(169,205,191,0.5);">
+                <span class="text-[11px] font-bold tracking-wider leading-none opacity-80">RANK</span>
+                <span class="text-2xl font-bold leading-none mt-0.5 tabular-nums">${d.rank}</span>
+              </div>
+            </div>
+            <div class="anim-wipe h-[1.5px] w-full" style="background: rgba(169,205,191,0.6);" data-step="top-rule"></div>
+          </div>
+
+          <!-- Sliding White Ledger Sheet -->
+          <div class="px-3.5 pb-3.5 flex-1 flex flex-col">
+            <div class="anim-sheet flex-1 rounded-[4px] p-4 flex flex-col justify-between gap-3"
+              data-step="sheet"
+              style="background: var(--pilsa-paper); border: 1px solid rgba(169,205,191,0.65); box-shadow: 0 14px 30px rgba(10, 26, 21, 0.34);">
+
+              <div class="space-y-3">
+                <!-- Ledger Table Header -->
+                <div class="rounded-[4px] overflow-hidden" style="border: 1px solid var(--pilsa-line);">
+                  <div class="grid grid-cols-[1.35fr_0.7fr_0.7fr_0.75fr] text-[11px] font-bold px-3 py-2 tabular-nums"
+                    style="background: var(--pilsa-tint); color: var(--pilsa-muted); border-bottom: 1px solid var(--pilsa-line);">
+                    <span>항목</span>
+                    <span class="text-right">이전</span>
+                    <span class="text-right">오늘</span>
+                    <span class="text-right">변화</span>
+                  </div>
+
+                  <!-- Rows -->
+                  <div class="divide-y" style="border-color: var(--pilsa-line-faint);">
+                    ${d.metrics.map((m, i) => {
+                      const diff = m.today - m.prev;
+                      const dl = fmtDelta(diff);
+                      const bad = m.today < 70;
+                      return `
+                        <div class="anim-row px-3 py-2.5 space-y-1.5" data-step="lrow-${i}" style="background: ${bad ? 'rgba(181,55,31,0.03)' : '#FFFFFF'}; border-color: var(--pilsa-line-faint);">
+                          <div class="grid grid-cols-[1.35fr_0.7fr_0.7fr_0.75fr] items-center text-xs tabular-nums">
+                            <span class="font-semibold" style="color: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-ink)'};">${m.name}</span>
+                            <span class="text-right" style="color: var(--pilsa-muted);">${m.prev}</span>
+                            <span class="text-right font-bold" style="color: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-ink)'};">${m.today}</span>
+                            <span class="text-right font-bold" style="color: ${dl.color};">${dl.text}</span>
+                          </div>
+                          <!-- Mini Inline Telemetry Bar -->
+                          <div class="h-1.5 w-full rounded-[2px] overflow-hidden" style="background: var(--pilsa-tint);">
+                            <div class="anim-bar h-full" data-step="lbar-${i}" style="width: ${m.today}%; background: ${bad ? 'var(--pilsa-red)' : 'var(--pilsa-green)'};"></div>
+                          </div>
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+
+                  <!-- Ledger Grand Total Summary Bar -->
+                  <div class="anim-item px-3 py-3 flex items-center justify-between" data-step="ltotal"
+                    style="background: ${isWarn ? 'rgba(181,55,31,0.08)' : 'var(--pilsa-tint)'}; border-top: 1.5px solid ${isWarn ? 'var(--pilsa-red)' : 'var(--pilsa-green)'};">
+                    <div>
+                      <div class="text-[11px] font-bold tracking-wide" style="color: var(--pilsa-muted);">TOTAL SCORE</div>
+                      <div class="text-xs font-semibold tabular-nums" style="color: ${td.color};">
+                        이전 ${d.prevScore}점 → 변화 ${td.text}점
+                      </div>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                      <span class="text-3xl font-bold tabular-nums leading-none" id="c3-total"
+                        style="color: ${isWarn ? 'var(--pilsa-red)' : 'var(--pilsa-green)'};">0</span>
+                      <span class="text-xs font-semibold" style="color: var(--pilsa-muted);">점 · ${d.gradeKo}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Structure Split Chips -->
+                <div class="anim-item flex flex-wrap gap-1.5" data-step="chips">
+                  ${d.deltas.map(item => {
+                    const dl = fmtDelta(item.delta);
+                    return `
+                      <span class="text-xs px-2 py-1 rounded-[4px] tabular-nums"
+                        style="background: var(--pilsa-tint); border: 1px solid var(--pilsa-line-faint); color: var(--pilsa-ink);">
+                        <strong style="color: var(--pilsa-green);">${item.ch}</strong> ${item.score}
+                        <strong style="color: ${dl.color};">(${dl.text})</strong>
+                      </span>
+                    `;
+                  }).join("")}
+                </div>
+
+                <!-- Coach Praise -->
+                <div class="anim-item px-3 py-2 rounded-[4px] text-xs leading-relaxed font-medium" data-step="praise"
+                  style="background: var(--pilsa-tint); border-left: 3px solid ${isWarn ? 'var(--pilsa-red)' : 'var(--pilsa-green)'}; color: var(--pilsa-ink);">
+                  ${d.praise}
+                </div>
+
+                <!-- Day 1 Compare -->
+                <div class="anim-item" data-step="compare">
+                  ${buildCompareStrip(d, true)}
+                </div>
+              </div>
+
+              <!-- Actions -->
+              <div class="anim-item flex gap-2 pt-1" data-step="actions">
+                <div class="pilsa-btn-outline flex-1">약점 분석 보기</div>
+                <div class="pilsa-btn-primary flex-1">홈으로 돌아가기</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ====================
+       Animation controller
+       ==================== */
+    let currentMode = "1";
+    let currentPreset = 91;
+    let reduceMotion = false;
+    const timers = { 1: [], 2: [], 3: [] };
+    const rafs = { 1: null, 2: null, 3: null };
+    const settled = { 1: false, 2: false, 3: false };
+
+    function clearRun(key) {
+      timers[key].forEach(id => clearTimeout(id));
+      timers[key] = [];
+      if (rafs[key] !== null) {
+        cancelAnimationFrame(rafs[key]);
+        rafs[key] = null;
+      }
+    }
+
+    function schedule(key, delay, fn) {
+      timers[key].push(setTimeout(fn, delay));
+    }
+
+    function animateCount(key, el, target, duration) {
+      if (!el) return;
+      const start = performance.now();
+      function tick(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+        el.textContent = String(Math.round(target * eased));
+        if (t < 1) {
+          rafs[key] = requestAnimationFrame(tick);
+        } else {
+          el.textContent = String(target);
+          rafs[key] = null;
+        }
+      }
+      rafs[key] = requestAnimationFrame(tick);
+    }
+
+    function snapSettled(key) {
+      clearRun(key);
+      settled[key] = true;
+      const wrap = document.getElementById("wrap" + key);
+      const root = document.getElementById("screen" + key);
+      wrap.classList.add("is-skipped");
+      root.querySelectorAll(".anim-item, .anim-row, .anim-sheet, .anim-wipe, .anim-bar, .anim-pop, .ink-stamp, .hero-rank-letter, .ledger-rank-tile").forEach(el => {
+        el.classList.add("is-in");
+      });
+      const d = PRESETS[currentPreset];
+      if (key === "1") {
+        const el = root.querySelector("#c1-total");
+        if (el) el.textContent = String(d.score);
+      } else if (key === "2") {
+        const el = root.querySelector("#c2-total");
+        if (el) el.textContent = String(d.score);
+        const arc = root.querySelector("#c2-arc");
+        if (arc) arc.style.strokeDashoffset = arc.getAttribute("data-target-offset");
+      } else if (key === "3") {
+        const el = root.querySelector("#c3-total");
+        if (el) el.textContent = String(d.score);
+      }
+    }
+
+    function runConcept1() {
+      const key = "1";
+      clearRun(key);
+      settled[key] = false;
+      const d = PRESETS[currentPreset];
+      const wrap = document.getElementById("wrap1");
+      const root = document.getElementById("screen1");
+      wrap.classList.remove("is-skipped", "is-reduced");
+      root.innerHTML = buildConcept1Html(d);
+
+      if (reduceMotion) {
+        wrap.classList.add("is-reduced");
+        snapSettled(key);
+        return;
+      }
+
+      const qs = (s) => root.querySelector(s);
+      schedule(key, 20, () => {
+        qs('[data-step="header"]')?.classList.add("is-in");
+        qs('[data-step="top-rule"]')?.classList.add("is-in");
+      });
+      d.metrics.forEach((_, i) => {
+        schedule(key, 140 + i * 75, () => {
+          qs(`[data-step="row-${i}"]`)?.classList.add("is-in");
+        });
+        schedule(key, 210 + i * 75, () => {
+          qs(`[data-step="mark-${i}"]`)?.classList.add("is-in");
+        });
+      });
+      schedule(key, 600, () => {
+        qs('[data-step="total-rule"]')?.classList.add("is-in");
+      });
+      schedule(key, 640, () => {
+        qs('[data-step="total-box"]')?.classList.add("is-in");
+        animateCount(key, qs("#c1-total"), d.score, 380);
+      });
+      schedule(key, 1020, () => {
+        qs('[data-step="stamp"]')?.classList.add("is-in");
+        qs("#c1-ripple")?.classList.add("is-fire");
+      });
+      schedule(key, 1140, () => {
+        qs('[data-step="chips"]')?.classList.add("is-in");
+      });
+      schedule(key, 1210, () => {
+        qs('[data-step="praise"]')?.classList.add("is-in");
+      });
+      schedule(key, 1280, () => {
+        qs('[data-step="compare"]')?.classList.add("is-in");
+      });
+      schedule(key, 1340, () => {
+        qs('[data-step="actions"]')?.classList.add("is-in");
+        settled[key] = true;
+      });
+    }
+
+    function runConcept2() {
+      const key = "2";
+      clearRun(key);
+      settled[key] = false;
+      const d = PRESETS[currentPreset];
+      const wrap = document.getElementById("wrap2");
+      const root = document.getElementById("screen2");
+      wrap.classList.remove("is-skipped", "is-reduced");
+      root.innerHTML = buildConcept2Html(d);
+
+      if (reduceMotion) {
+        wrap.classList.add("is-reduced");
+        snapSettled(key);
+        return;
+      }
+
+      const qs = (s) => root.querySelector(s);
+      schedule(key, 20, () => {
+        qs('[data-step="header"]')?.classList.add("is-in");
+        qs('[data-step="top-rule"]')?.classList.add("is-in");
+      });
+      schedule(key, 200, () => {
+        qs('[data-step="hero"]')?.classList.add("is-in");
+        const arc = qs("#c2-arc");
+        if (arc) arc.style.strokeDashoffset = arc.getAttribute("data-target-offset");
+        animateCount(key, qs("#c2-total"), d.score, 680);
+      });
+      schedule(key, 760, () => {
+        qs('[data-step="rank"]')?.classList.add("is-in");
+      });
+      schedule(key, 980, () => {
+        qs('[data-step="dist"]')?.classList.add("is-in");
+        qs('[data-step="dist-bar"]')?.classList.add("is-in");
+      });
+      d.tiers.forEach((_, i) => {
+        schedule(key, 1060 + i * 75, () => {
+          qs(`[data-step="tier-${i}"]`)?.classList.add("is-in");
+        });
+      });
+      schedule(key, 1320, () => {
+        qs('[data-step="metrics"]')?.classList.add("is-in");
+      });
+      d.metrics.forEach((_, i) => {
+        schedule(key, 1380 + i * 70, () => {
+          qs(`[data-step="mbar-${i}"]`)?.classList.add("is-in");
+        });
+      });
+      schedule(key, 1680, () => {
+        qs('[data-step="praise"]')?.classList.add("is-in");
+      });
+      schedule(key, 1760, () => {
+        qs('[data-step="compare"]')?.classList.add("is-in");
+      });
+      schedule(key, 1840, () => {
+        qs('[data-step="actions"]')?.classList.add("is-in");
+      });
+      schedule(key, 2060, () => {
+        settled[key] = true;
+      });
+    }
+
+    function runConcept3() {
+      const key = "3";
+      clearRun(key);
+      settled[key] = false;
+      const d = PRESETS[currentPreset];
+      const wrap = document.getElementById("wrap3");
+      const root = document.getElementById("screen3");
+      wrap.classList.remove("is-skipped", "is-reduced");
+      root.innerHTML = buildConcept3Html(d);
+
+      if (reduceMotion) {
+        wrap.classList.add("is-reduced");
+        snapSettled(key);
+        return;
+      }
+
+      const qs = (s) => root.querySelector(s);
+      schedule(key, 20, () => {
+        qs('[data-step="header"]')?.classList.add("is-in");
+        qs('[data-step="top-rule"]')?.classList.add("is-in");
+      });
+      schedule(key, 150, () => {
+        qs('[data-step="sheet"]')?.classList.add("is-in");
+      });
+      d.metrics.forEach((_, i) => {
+        schedule(key, 300 + i * 70, () => {
+          qs(`[data-step="lrow-${i}"]`)?.classList.add("is-in");
+          qs(`[data-step="lbar-${i}"]`)?.classList.add("is-in");
+        });
+      });
+      schedule(key, 720, () => {
+        qs('[data-step="ltotal"]')?.classList.add("is-in");
+        animateCount(key, qs("#c3-total"), d.score, 360);
+      });
+      schedule(key, 940, () => {
+        qs('[data-step="rank"]')?.classList.add("is-in");
+      });
+      schedule(key, 1020, () => {
+        qs('[data-step="chips"]')?.classList.add("is-in");
+      });
+      schedule(key, 1090, () => {
+        qs('[data-step="praise"]')?.classList.add("is-in");
+      });
+      schedule(key, 1160, () => {
+        qs('[data-step="compare"]')?.classList.add("is-in");
+      });
+      schedule(key, 1220, () => {
+        qs('[data-step="actions"]')?.classList.add("is-in");
+        settled[key] = true;
+      });
+    }
+
+    function replayActive() {
+      if (currentMode === "1") runConcept1();
+      else if (currentMode === "2") runConcept2();
+      else if (currentMode === "3") runConcept3();
+      else {
+        runConcept1();
+        runConcept2();
+        runConcept3();
+      }
+    }
+
+    function applyMode(mode) {
+      currentMode = mode;
+      const grid = document.getElementById("previewGrid");
+      const wraps = {
+        "1": document.getElementById("wrap1"),
+        "2": document.getElementById("wrap2"),
+        "3": document.getElementById("wrap3"),
+      };
+
+      document.querySelectorAll("[data-mode]").forEach(btn => {
+        btn.setAttribute("aria-pressed", String(btn.getAttribute("data-mode") === mode));
+      });
+
+      if (mode === "all") {
+        grid.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 justify-items-center";
+        Object.values(wraps).forEach(w => {
+          w.classList.remove("hidden");
+          w.classList.add("flex");
+        });
+      } else {
+        grid.className = "grid grid-cols-1 gap-6 justify-items-center";
+        Object.entries(wraps).forEach(([k, w]) => {
+          if (k === mode) {
+            w.classList.remove("hidden");
+            w.classList.add("flex");
+          } else {
+            w.classList.add("hidden");
+            w.classList.remove("flex");
+          }
+        });
+      }
+      replayActive();
+    }
+
+    // Wire events
+    document.querySelectorAll("[data-mode]").forEach(btn => {
+      btn.addEventListener("click", () => applyMode(btn.getAttribute("data-mode")));
+    });
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentPreset = Number(btn.getAttribute("data-preset"));
+        document.querySelectorAll("[data-preset]").forEach(b => {
+          b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-preset")) === currentPreset));
+        });
+        replayActive();
+      });
+    });
+    document.getElementById("replayBtn").addEventListener("click", replayActive);
+    document.getElementById("reduceMotionToggle").addEventListener("change", (e) => {
+      reduceMotion = e.target.checked;
+      replayActive();
+    });
+    document.querySelectorAll("[data-frame]").forEach(frame => {
+      frame.addEventListener("click", () => {
+        const key = frame.getAttribute("data-frame");
+        if (!settled[key]) snapSettled(key);
+      });
+    });
+
+    // Boot
+    applyMode("2");
+  </script>
+</body>
+</html>
