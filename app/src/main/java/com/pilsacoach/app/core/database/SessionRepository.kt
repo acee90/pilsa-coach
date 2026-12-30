@@ -4,7 +4,6 @@ import androidx.room.withTransaction
 import com.pilsacoach.app.core.curriculum.CharLayoutPlanner
 import com.pilsacoach.app.core.curriculum.CorpusRepository
 import com.pilsacoach.app.core.curriculum.ImprovementHighlight
-import com.pilsacoach.app.core.curriculum.ReportHighlightPicker
 import com.pilsacoach.app.core.curriculum.ReportPraiseBuilder
 import com.pilsacoach.app.core.curriculum.SessionCard
 import com.pilsacoach.app.core.curriculum.SessionPlanner
@@ -61,14 +60,6 @@ data class BeforeAfterPair(
     val todayBlob: ByteArray,
 )
 
-/** 오늘 혼자 쓴 글자 하나. [brushSizeRatio]는 칸 너비 대비 실제 펜 굵기. */
-class WrittenGlyph(
-    val targetChar: String,
-    val score: Float,
-    val strokesBlob: ByteArray,
-    val brushSizeRatio: Float,
-)
-
 data class SessionReportData(
     val sessionId: Long,
     val sessionType: String,
@@ -77,7 +68,6 @@ data class SessionReportData(
     val elapsedMillis: Long,
     val completedChars: Int,
     val streakDays: Int,
-    val bestWritten: List<WrittenGlyph>,
     val praiseMessages: List<String>,
     val structureDeltas: List<StructureDeltaItem>,
     val beforeAfterPairs: List<BeforeAfterPair>,
@@ -555,13 +545,6 @@ class SessionRepository @Inject constructor(
             )
         }
 
-        // 5. 리포트 맨 위에서 다시 써 보일 글자
-        val bestWritten = ReportHighlightPicker.pick(
-            attempts = independentAttempts.filter { it.structureType != "NON_HANGUL" },
-            charOf = { it.targetChar },
-            scoreOf = { it.scoreTotal },
-        ).map { WrittenGlyph(it.targetChar, it.scoreTotal, it.strokesBlob, it.brushSizeRatio) }
-
         val goalMetDays = streakDao.getAllGoalMetDays()
         val streakDays = StreakCalculator.computeCurrentStreak(goalMetDays, LocalDate.now().toEpochDay())
 
@@ -573,7 +556,6 @@ class SessionRepository @Inject constructor(
             elapsedMillis = session.elapsedMillis,
             completedChars = independentAttempts.size,
             streakDays = streakDays,
-            bestWritten = bestWritten,
             praiseMessages = praiseMessages,
             structureDeltas = structureDeltas,
             beforeAfterPairs = beforeAfterPairs,

@@ -75,12 +75,12 @@ fun BeforeAfterStrokeCard(
     val baseline = rememberThumbnailStrokes(pair.baselineBlob)
     val today = rememberThumbnailStrokes(pair.todayBlob)
     val (baselineTimeline, todayTimeline) = remember(baseline, today) {
-        val durations = listOf(baseline, today).map { strokes -> listOf(strokes.map { it.durationMillis() }) }
+        val durations = listOf(baseline, today).map { strokes -> strokes.map { it.durationMillis() } }
         val speed = durations.maxOf { StrokeReplayTimeline.speedToFit(it, MAX_REPLAY_MILLIS) }
         durations.map { StrokeReplayTimeline(it, speed) }
     }
     val replay = remember(baselineTimeline, todayTimeline) {
-        StrokeReplayState(maxOf(baselineTimeline.totalMillis, todayTimeline.totalMillis), startBlank = false)
+        StrokeReplayState(maxOf(baselineTimeline.totalMillis, todayTimeline.totalMillis))
     }
     val scope = rememberCoroutineScope()
 
@@ -189,8 +189,6 @@ private fun StrokeThumbnail(
     timeline: StrokeReplayTimeline,
     replay: StrokeReplayState,
 ) {
-    val cells = remember(strokes) { listOf(strokes) }
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -202,7 +200,7 @@ private fun StrokeThumbnail(
                 .background(CanvasPaper)
                 .border(1.dp, PrintLine, PilsaShape),
         ) {
-            StrokeReplayCanvas(cells, timeline, replay, Modifier.fillMaxSize()) {
+            StrokeReplayCanvas(strokes, timeline, replay, Modifier.fillMaxSize()) {
                 val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                 val gridColor = TextMuted.copy(alpha = 0.25f)
                 drawLine(

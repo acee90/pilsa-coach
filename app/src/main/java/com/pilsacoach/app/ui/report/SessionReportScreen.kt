@@ -1,7 +1,5 @@
 package com.pilsacoach.app.ui.report
 
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,11 +30,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -64,12 +70,6 @@ fun SessionReportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(uiState.report?.sessionId) {
-        if (uiState.report != null) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
-    }
-
     Scaffold(
         containerColor = CanvasPaper,
         modifier = Modifier
@@ -93,11 +93,15 @@ fun SessionReportScreen(
             return@Scaffold
         }
 
-        val animatedAvg by animateIntAsState(
-            targetValue = report.averageScore.roundToInt(),
-            animationSpec = tween(durationMillis = 480),
-            label = "reportAvgScore",
-        )
+        // 점수는 리포트를 처음 열 때 한 번만 터진다. 분석 화면에 다녀와도 되풀이하지 않는다.
+        var burstPlayed by rememberSaveable { mutableStateOf(false) }
+        val burst = remember(report) { ScoreBurstState(report.averageScore, startFinished = burstPlayed) }
+        LaunchedEffect(burst) {
+            if (!burstPlayed) {
+                burstPlayed = true
+                burst.play(onImpact = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) })
+            }
+        }
         val elapsedMinutes = (report.elapsedMillis / 60_000L).toInt()
         val elapsedSeconds = ((report.elapsedMillis % 60_000L) / 1_000L).toInt()
 
@@ -113,8 +117,6 @@ fun SessionReportScreen(
 
             Text("오늘의 연습 리포트", style = MaterialTheme.typography.titleLarge, color = PrintGreen)
 
-            BestWrittenSheet(glyphs = report.bestWritten)
-
             // 메인 점수 + 스트릭 카드
             Surface(
                 color = SurfaceElevated,
@@ -126,20 +128,31 @@ fun SessionReportScreen(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column {
-                            Text("평균 점수", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                            Text(
-                                text = "${animatedAvg}점",
-                                fontSize = 44.sp,
+                        Text("평균 점수", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                        Text(
+                            text = "${burst.shownScore}점",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 80.sp,
+                                lineHeight = 92.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (report.averageScore >= 80f) ScoreGood else PrintGreen,
-                            )
-                        }
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = PrintGreen,
+                            modifier = Modifier
+                                .burstOrigin(burst)
+                                .graphicsLayer {
+                                    scaleX = burst.scoreScale
+                                    scaleY = burst.scoreScale
+                                }
+                                .clearAndSetSemantics {
+                                    contentDescription = "${report.averageScore.roundToInt()}점"
+                                },
+                        )
                         Surface(
                             color = ScoreGood.copy(alpha = 0.14f),
                             shape = PilsaShape,
@@ -157,13 +170,13 @@ fun SessionReportScreen(
                                 )
                             }
                         }
+                        Text(
+                            text = "완료 글자 ${report.completedChars}자 · 참고 소요 시간 ${elapsedMinutes}분 ${elapsedSeconds}초",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted,
+                            textAlign = TextAlign.Center,
+                        )
                     }
-
-                    Text(
-                        text = "완료 글자 ${report.completedChars}자 · 참고 소요 시간 ${elapsedMinutes}분 ${elapsedSeconds}초",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
-                    )
 
                     // 구체적 칭찬 메시지
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -266,5 +279,7 @@ fun SessionReportScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+
+        ScoreBurstOverlay(burst, modifier = Modifier.fillMaxSize())
     }
 }

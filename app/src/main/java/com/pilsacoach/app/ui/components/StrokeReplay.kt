@@ -43,24 +43,24 @@ import com.pilsacoach.app.ui.theme.PrintGreen
  * 기기에서 애니메이션을 끄면 [play]는 곧바로 다 쓴 상태로 끝난다.
  */
 @Stable
-class StrokeReplayState(private val totalMillis: Int, startBlank: Boolean) {
-    private val playhead = Animatable(if (startBlank) 0f else totalMillis.toFloat())
+class StrokeReplayState(private val totalMillis: Int) {
+    private val playhead = Animatable(totalMillis.toFloat())
 
     val playMillis: Float get() = playhead.value
 
-    suspend fun play(leadInMillis: Int = 0) {
+    suspend fun play() {
         playhead.snapTo(0f)
         playhead.animateTo(
             targetValue = totalMillis.toFloat(),
-            animationSpec = tween(totalMillis, delayMillis = leadInMillis, easing = LinearEasing),
+            animationSpec = tween(totalMillis, easing = LinearEasing),
         )
     }
 }
 
-/** [cells]의 획을 재생 위치까지만 그린다. 획 좌표는 이 캔버스 기준이어야 한다. */
+/** [strokes]를 재생 위치까지만 그린다. 획 좌표는 이 캔버스 기준이어야 한다. */
 @Composable
 fun StrokeReplayCanvas(
-    cells: List<List<Stroke>>,
+    strokes: List<Stroke>,
     timeline: StrokeReplayTimeline,
     state: StrokeReplayState,
     modifier: Modifier = Modifier,
@@ -75,12 +75,10 @@ fun StrokeReplayCanvas(
         Canvas(modifier = Modifier.fillMaxSize().graphicsLayer()) {
             val playMillis = state.playMillis
             val nativeCanvas = drawContext.canvas.nativeCanvas
-            cells.fastForEachIndexed { cell, strokes ->
-                strokes.fastForEachIndexed { index, stroke ->
-                    stroke.writtenUpTo(timeline.progress(cell, index, playMillis))?.let { written ->
-                        nativeCanvas.withSave {
-                            renderer.draw(canvas = this, stroke = written, strokeToScreenTransform = identityMatrix)
-                        }
+            strokes.fastForEachIndexed { index, stroke ->
+                stroke.writtenUpTo(timeline.progress(index, playMillis))?.let { written ->
+                    nativeCanvas.withSave {
+                        renderer.draw(canvas = this, stroke = written, strokeToScreenTransform = identityMatrix)
                     }
                 }
             }
