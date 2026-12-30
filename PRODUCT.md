@@ -26,7 +26,7 @@ android
 - Session ritual:
   1. **Onboarding (3 steps)**: choose target handwriting font, choose daily quota (5/10/15 minutes), and write 6 unguided baseline characters (`가·고·과·달·능·관`, stored as permanent `isBaseline = true` Day 1 records).
   2. **Home**: single primary action to start or resume today's mixed course, streak indicator, skill tier (`초급` / `중급` / `심화`), and Top 2 weak structures, plus secondary entry points for focused weak-structure drills, private custom text transcription, free sandbox practice, analytics, and settings.
-  3. **Practice canvas**: warm-up lines/circles → single characters → words → lined-notebook-feel sentences, each written repeatedly at everyday handwriting size with support fading from guide to independent writing (`GUIDE` → `FADE` → `BLANK`). A character is scored once it is finished (moving to the next cell or a short pause), never mid-character. Users get a score and a short tip; the amber weakest-metric mark appears only on the enlarged comparison, with its meaning in words, and never on the writing cells. Below 65 points a gentle retry is suggested (never hard-blocking progression).
+  3. **Practice canvas**: warm-up lines/circles → single characters → words → sentences, each written repeatedly at everyday handwriting size with support fading from guide to independent writing (`GUIDE` → `FADE` → `BLANK`). A character is scored once it is finished (moving to the next cell or a short pause), never mid-character. Users get a score and a short tip; the red weakest-metric mark appears only on the enlarged comparison, with its meaning in words, and never on the writing cells. Below 65 points a gentle retry is suggested (never hard-blocking progression).
   4. **Session report & Analytics**: score summary, structure deltas, specific praise messages, Day 1 before/after stroke replay, 6-structure mastery overview, jamo rankings, and one-tap weak-structure practice.
 
 ## Capabilities and Constraints
@@ -35,12 +35,15 @@ android
 - **Silent UX**: Feedback uses visual animations and subtle haptics only; no audio or sound assets.
 - **Language**: Korean-only user-facing UI copy and Hangul practice curriculum.
 - **User-adjustable practice canvas**: settings are available during practice and in Settings.
-  - **Cell size**: 작게 10mm, 보통 13mm (default), 크게 16mm, converted from device dpi.
+  - **Writing size**: 작게 10mm, 보통 13mm (default), 크게 16mm, converted from device dpi.
   - **Pen width**: 0.3, 0.38, 0.5 (default), 0.7, 1.0mm, the units used for real pens; independent of cell size.
-  - **Practice style**, decided as two separate categories the user can combine:
-    - *Page layout*: 연습장 (several characters on one sheet), 크게 비교 (enlarged comparison above, writing below), 줄노트 (continuous notebook lines).
-    - *Tool position*: top, or left (왼쪽 도구).
-  - **Current gap**: the app still offers these as four mutually exclusive styles, so 왼쪽 도구 cannot yet be combined with a page layout. Undecided: whether 왼쪽 도구's own page (one character in labelled guide, fade and blank rows) stays as a page layout once the categories are split.
+  - **Paper (노트)**: 칸 (squares, default), 줄 (lines), 점 (dots). Only the printed pattern changes; cell positions and counts stay the same, and it applies to characters, words and sentences alike.
+  - **Tool position**: 위 (top, default) or 왼쪽 (left). The page keeps the same number of cells in both. The 화면 button that opens the settings never moves from the top right.
+  - **Guide**: centerline (default) or faint original glyph, 4- or 9-part grid, strength 20–90% (default 50%, still to be confirmed by writing on the tablet).
+  - Every option marks the beginner recommendation (추천), which equals the default; one button restores all recommendations and can be undone.
+- **Settings while practicing**: a sidebar pushes in from the right and the whole practice page shrinks beside it as a live preview, with an actual-size writing sample below. Writing is paused while it is open. Back closes the sidebar before it leaves practice. Below 720dp width the previews sit on top and the options scroll underneath.
+- **Written ink never changes**: a new pen, font or writing size only affects cells that are still empty. Written characters keep their place, size, thickness, guide and scoring reference.
+- **Automatic character layouts**: the user does not choose a page layout. When a session is created, single characters are arranged from the last score of the character, or of its Hangul structure if it is new: below 70 → 크게 비교 (enlarged comparison above, writing below), 70 or more → 단계별 (labelled guide, faint guide, independent rows), no score → 연습장 (up to four characters on one sheet). The two single-character layouts each take at most a quarter of the characters (at least one). The 70-point line is provisional until real use. Words and sentences have no layout.
 - **Stylus ergonomics**: S Pen-only input (`TOOL_TYPE_STYLUS`) with palm rejection by default, S Pen primary side-button (`BUTTON_STYLUS_PRIMARY`) stroke eraser (no Air Actions), no controls at the bottom of the writing screen where the palm rests (actions such as `다음` sit at the top or left, at a generous size), and an opt-in `"손가락 필기 허용 (개발/테스트용)"` toggle in Settings for emulator or non-stylus testing.
 - **No stroke-order enforcement**: Scoring evaluates final geometric quality rather than penalizing valid personal stroke orders.
 - **Quota without timer pressure**: 5/10/15-minute targets map to fixed card counts that save progress per card for same-day resume.
@@ -50,14 +53,14 @@ android
 ## Brand Commitments
 - Provisional name: **필사코치 (Pilsa Coach)**.
 - Voice and tone: Calm, encouraging, specific, and non-punitive Korean coaching copy—celebrate concrete metric improvements, gently invite a retry below 65 without blocking progress, and avoid noisy gamification or timer anxiety.
-- Identity constraint: Warm paper-notebook mental model (light, calm, distraction-free) as the single MVP mode; keep bundled OFL font attribution accessible in Settings.
+- Identity constraint: Paper notebook on a desk (light, calm, distraction-free) as the single MVP mode. Each colour has one meaning: green is what the notebook prints (cells, models, guides, primary buttons), black is what the user writes or selects, red is what the coach recommends or corrects; keep bundled OFL font attribution accessible in Settings.
 
 ## Evidence on Hand
 - Product direction & competitor notes: `docs/01-product-direction.md` (historical planning record; keep untouched).
-- MVP PRD v0.2: `docs/02-prd.md` and Technical Specification v1.0: `docs/03-tech-spec.md`. Both predate the practice-screen redesign; where they describe three 3.5–4cm cells or buttons below the canvas, this file is current.
+- MVP PRD v0.2: `docs/02-prd.md` and Technical Specification v1.0: `docs/03-tech-spec.md`. Both predate the practice-screen redesign; where they describe three 3.5–4cm cells, buttons below the canvas, a settings popover or the cream-and-navy palette, this file is current.
 - Overview: `README.md`.
-- Implemented Android MVP app (Phases 1–3, 66 passing JVM unit tests): `app/src/main/java/com/pilsacoach/app/` (Onboarding, Home, Practice Session, Practice Sandbox, Session Report, Analytics, Custom Text, Settings).
-- Bundled SIL OFL 1.1 fonts & license notice: `app/src/main/assets/fonts/` (`MaruBuri-Regular.ttf`, `NanumBarunpenR.ttf`, `NanumPenScript-Regular.ttf`, `GowunDodum-Regular.ttf`, `OFL-LICENSES.txt`).
+- Implemented Android MVP app (Phases 1–3, 77 passing JVM unit tests): `app/src/main/java/com/pilsacoach/app/` (Onboarding, Home, Practice Session, Practice Sandbox, Session Report, Analytics, Custom Text, Settings).
+- Bundled SIL OFL 1.1 fonts & license notice: `app/src/main/assets/fonts/` (`MaruBuri-Regular.ttf`, `NanumBarunpenR.ttf`, `NanumPenScript-Regular.ttf`, `GowunDodum-Regular.ttf`, `OFL-LICENSES.txt`); UI typeface Gothic A1 in `app/src/main/res/font/`.
 - Bundled Korean practice corpus: `app/src/main/assets/corpus/` (`chars_by_structure.json`, `words.json`, `sentences.json`).
 - Absences not to fabricate: No user testimonials, Play Store ratings, clinical studies, external benchmark claims, or real-device telemetry yet (dogfooding pending).
 

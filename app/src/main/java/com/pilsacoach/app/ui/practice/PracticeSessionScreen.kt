@@ -65,6 +65,8 @@ fun PracticeSessionScreen(
 
     val actions = remember(viewModel) {
         PracticeActions(
+            onFrameSize = viewModel::onFrameSizeChanged,
+            onSettingsOpened = viewModel::onSettingsOpened,
             onExit = ::requestExit,
             onNext = viewModel::nextPageOrFinish,
             onWarmupStep = viewModel::completeWarmupStep,
@@ -74,7 +76,8 @@ fun PracticeSessionScreen(
             onToggleEraser = viewModel::toggleEraserMode,
             onEraseLastChar = viewModel::eraseLastWrittenSlot,
             onClearPage = viewModel::clearCanvas,
-            onStyle = viewModel::setPracticeStyle,
+            onPaper = viewModel::setPaperType,
+            onToolPosition = viewModel::setToolPosition,
             onCellSize = viewModel::setPracticeCellSize,
             onFont = viewModel::selectFont,
             onGuideMode = viewModel::setGuideMode,
@@ -82,6 +85,7 @@ fun PracticeSessionScreen(
             onGridType = viewModel::setGridType,
             onPenWidth = viewModel::setPenWidthMm,
             onStabilization = viewModel::setStabilizationRatio,
+            onApplySettings = viewModel::applyPracticeSettings,
         )
     }
 
@@ -113,7 +117,7 @@ fun PracticeSessionScreen(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
-            else -> PracticeSessionLayout(uiState, actions) { canvasModifier ->
+            else -> PracticeSessionLayout(uiState, actions, pxPerMm(metrics)) { canvasModifier, interactive ->
                 PracticeDrawingSurface(
                     slots = uiState.slots,
                     glyphGuides = uiState.glyphGuides,
@@ -128,7 +132,7 @@ fun PracticeSessionScreen(
                     fadedSlotIndices = uiState.fadedSlotIndices,
                     isManualEraserMode = uiState.isManualEraserMode,
                     allowFingerForTesting = uiState.preferences.allowFingerTesting,
-                    onCanvasSizeChanged = viewModel::onCanvasSizeChanged,
+                    onCanvasSizeChanged = {},
                     onGetNextBrush = viewModel::getCurrentBrush,
                     onStrokesFinished = viewModel::onStrokesFinished,
                     onCellStrokeStarted = viewModel::onCellStrokeStarted,
@@ -137,8 +141,10 @@ fun PracticeSessionScreen(
                     onEraseEnd = viewModel::endErase,
                     warmupPattern = uiState.currentWarmupPattern,
                     onFingerRejected = viewModel::onFingerTouchRejected,
-                    ruledRows = uiState.page?.ruledRows.orEmpty(),
-                    marginLineX = uiState.page?.marginLineX,
+                    grids = uiState.page?.grids.orEmpty(),
+                    paper = uiState.preferences.paperType,
+                    pinnedGlyphs = uiState.pinnedGlyphs,
+                    interactive = interactive,
                     modifier = canvasModifier,
                 )
             }

@@ -32,7 +32,10 @@ class UserPreferencesRepository @Inject constructor(
         val ALLOW_FINGER_TESTING = booleanPreferencesKey("allow_finger_testing")
         val DAILY_TARGET_MINUTES = intPreferencesKey("daily_target_minutes")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
-        val PRACTICE_STYLE = stringPreferencesKey("practice_style")
+        /** 예전 '화면 스타일'. 새로 쓰지 않고 노트·도구 위치를 이어받을 때만 읽는다. */
+        val LEGACY_PRACTICE_STYLE = stringPreferencesKey("practice_style")
+        val PAPER_TYPE = stringPreferencesKey("paper_type")
+        val TOOL_POSITION = stringPreferencesKey("tool_position")
         val PRACTICE_CELL_SIZE = stringPreferencesKey("practice_cell_size")
         val PEN_WIDTH_MM = floatPreferencesKey("pen_width_mm")
     }
@@ -58,9 +61,11 @@ class UserPreferencesRepository @Inject constructor(
             allowFingerTesting = prefs[Keys.ALLOW_FINGER_TESTING] ?: false,
             dailyTargetMinutes = dailyMinutes,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
-            practiceStyle = prefs[Keys.PRACTICE_STYLE]
-                ?.let { raw -> runCatching { PracticeStyle.valueOf(raw) }.getOrNull() }
-                ?: PracticeStyle.WORKBOOK,
+            paperType = UserPreferences.paperTypeFrom(prefs[Keys.PAPER_TYPE], prefs[Keys.LEGACY_PRACTICE_STYLE]),
+            toolPosition = UserPreferences.toolPositionFrom(
+                prefs[Keys.TOOL_POSITION],
+                prefs[Keys.LEGACY_PRACTICE_STYLE],
+            ),
             practiceCellSize = prefs[Keys.PRACTICE_CELL_SIZE]
                 ?.let { raw -> runCatching { PracticeCellSize.valueOf(raw) }.getOrNull() }
                 ?: PracticeCellSize.MEDIUM,
@@ -105,8 +110,26 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun setPracticeStyle(style: PracticeStyle) {
-        context.userPrefsDataStore.edit { it[Keys.PRACTICE_STYLE] = style.name }
+    suspend fun setPaperType(paper: PaperType) {
+        context.userPrefsDataStore.edit { it[Keys.PAPER_TYPE] = paper.name }
+    }
+
+    suspend fun setToolPosition(position: ToolPosition) {
+        context.userPrefsDataStore.edit { it[Keys.TOOL_POSITION] = position.name }
+    }
+
+    /** 연습 화면 설정을 한 번에 바꾼다. 추천값으로 맞추거나 되돌릴 때 중간 상태가 보이지 않게 한다. */
+    suspend fun setPracticeSettings(target: UserPreferences) {
+        context.userPrefsDataStore.edit {
+            it[Keys.PAPER_TYPE] = target.paperType.name
+            it[Keys.TOOL_POSITION] = target.toolPosition.name
+            it[Keys.PRACTICE_CELL_SIZE] = target.practiceCellSize.name
+            it[Keys.PEN_WIDTH_MM] = target.penWidthMm
+            it[Keys.STABILIZATION_RATIO] = target.stabilizationRatio
+            it[Keys.GUIDE_MODE] = target.guideMode.name
+            it[Keys.GRID_TYPE] = target.gridType.name
+            it[Keys.GUIDE_OPACITY] = target.guideOpacity
+        }
     }
 
     suspend fun setPracticeCellSize(size: PracticeCellSize) {

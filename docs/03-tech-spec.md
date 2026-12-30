@@ -24,16 +24,18 @@
 
 | 토큰 | 값 | 용도 |
 | :--- | :--- | :--- |
-| `CanvasPaper` | `#FAF6EE` | 필기 캔버스·앱 기본 배경 (따뜻한 미색/아이보리) |
-| `SurfaceWarm` | `#F4EEE2` | 상단 바·카드·하단 패널 배경 |
-| `SurfaceElevated` | `#FFFDF8` | 모달·강조 카드 |
-| `InkPrimary` | `#1E1E1E` | 본문 텍스트·기본 사용자 펜 잉크 (짙은 먹색) |
-| `InkNavy` | `#243B53` | 주요 CTA·활성 탭·진행 바 포인트 |
-| `GuideMuted` | `#8C8579` | 격자선·보조선·비활성 아이콘 (기준선/십자선 알파 조절) |
-| `BorderPaper` | `#DDD5C7` | 칸 테두리·구분선 |
-| `ScoreGood` | `#2F6F4E` | 80점 이상 · 상승 지표 배지 |
-| `ScoreWarn` | `#B7791F` | 65점 미만 재도전 권유 · 최약 지표 하이라이트 |
-| `Typography` | 시스템 산세리프(UI) / 선택 폰트(본보기) | UI 가독성과 연습 글씨체를 명확히 분리 |
+| `CanvasPaper` | `#FDFEFC` | 필기 캔버스·앱 기본 배경 (흰 종이) |
+| `SurfaceTint` | `#EFF5F1` | 도구 줄·카드 배경 |
+| `SurfaceElevated` | `#FFFFFF` | 선택 칸·강조 카드 |
+| `InkPrimary` | `#1B1D1C` | 본문·사용자 펜 잉크·**내가 고른 항목**의 테두리 |
+| `TextMuted` | `#55605B` | 보조 설명 |
+| `PrintGreen` | `#1E5B49` | **공책에 인쇄된 것**: 본보기·가이드·주요 버튼·진행 바, 좋은 점수 |
+| `PrintLine` / `PrintLineFaint` | `#A9CDBF` / `#CFE3DA` | 칸 테두리·구분선 / 칸 안 보조선 |
+| `PrintRule` / `PrintDot` | `#9CC6B6` / `#5F9E88` | 줄 노트의 선 / 점 노트의 점 |
+| `DeskMat` | `#2F6554` | 설정을 열었을 때 줄어든 화면 뒤의 고무판 |
+| `CoachRed` | `#B5371F` | **코치가 권하는 것**: 추천 표시·재도전 권유·최약 지표 |
+| `Typography` | Gothic A1(UI) / 선택 폰트(본보기) / 나눔손글씨 펜(추천 표시) | UI 가독성과 연습 글씨체를 명확히 분리 |
+| `Shape` | `4dp` | 버튼·카드·선택 칸 공통 모서리 |
 | `GridBaseline` | `800×1280dp` (세로 기준) | 좌우 안전 여백 `40dp`, 콘텐츠 유효 폭 `720dp` |
 
 ---
@@ -221,7 +223,7 @@ fun isAllowedDrawingInput(event: MotionEvent, pointerIndex: Int, allowFingerForT
 - **보기 모드 전환**:
   - `SKELETON` (기본): 추출된 중심선 폴리라인을 사용자 펜 두께와 동일하게 표시
   - `ORIGINAL_FAINT`: 원본 TTF 글리프를 연하게 표시 (얇은 펜글씨 폰트나 비교 감상용)
-- **투명도**: 사용자 슬라이더 `10% ~ 80%` (기본값 `35%`).
+- **투명도**: 사용자 슬라이더 `20% ~ 90%` (기본값 `50%`).
 - **페이드 모드 (On/Off)**:
   - 3칸 연습의 **②번 칸**은 페이드 모드가 기본 활성이다.
   - 해당 칸에 첫 `ACTION_DOWN`이 감지되면 `animateFloatAsState`로 가이드 알파가 약 `600ms` 동안 `targetAlpha → 0.06f`(거의 보이지 않는 잔상)로 서서히 감쇠한다. 칸을 비우면 다시 원래 알파로 복원된다.
@@ -338,7 +340,7 @@ val jongIndex = sIndex % 28                // 0..27 (0 = 받침 없음)
 - **피드백 & 오버레이 생성 (`WeakOverlayBuilder`)**:
   - `scoreTotal < 65f`일 때 `shouldSuggestRetry = true` → 부드러운 권유 배너(`"한 번 더 써볼까요?"`) 표시. `다음` 버튼은 항상 활성화(하드 블로킹 없음).
   - 가장 점수가 낮은 지표 1개(`weakMetric`)에 대해 `TipCode`와 한국어 1줄 팁, ③번 칸 위 시각적 오버레이를 생성한다:
-    - `ZONE_BALANCE` → `|U_z - R_z|`가 가장 큰 영역 사각형을 연한 앰버색(`ScoreWarn` 알파 18%)으로 `ZoneHighlightRect` 표시
+    - `ZONE_BALANCE` → `|U_z - R_z|`가 가장 큰 영역 사각형을 연한 빨간색(`ScoreWarn` 알파 18%)으로 `ZoneHighlightRect` 표시
     - `ALIGNMENT` → 사용자 무게중심에서 기준 무게중심으로 향하는 점선 `CentroidArrow`
     - `SIZE` → 기준 바운딩 박스 vs 사용자 바운딩 박스 비교 점선 사각형
     - `SHAPE` → 기준 스켈레톤 중 사용자와 가장 먼 구간(상위 20% 오차 포인트)을 연한 앰버색 점으로 강조

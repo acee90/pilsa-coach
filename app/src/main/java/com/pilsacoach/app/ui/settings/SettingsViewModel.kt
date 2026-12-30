@@ -4,8 +4,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pilsacoach.app.core.database.PaperType
 import com.pilsacoach.app.core.database.PracticeCellSize
-import com.pilsacoach.app.core.database.PracticeStyle
+import com.pilsacoach.app.core.database.ToolPosition
 import com.pilsacoach.app.core.database.UserPreferencesRepository
 import com.pilsacoach.app.core.database.entities.FontProfileEntity
 import com.pilsacoach.app.core.font.FontImportResult
@@ -25,7 +26,8 @@ data class SettingsUiState(
     val userFonts: List<FontProfileEntity> = emptyList(),
     val dailyTargetMinutes: Int = com.pilsacoach.app.core.database.UserPreferences.DEFAULT_DAILY_MINUTES,
     val allowFingerTesting: Boolean = false,
-    val practiceStyle: PracticeStyle = PracticeStyle.WORKBOOK,
+    val paperType: PaperType = PaperType.GRID,
+    val toolPosition: ToolPosition = ToolPosition.TOP,
     val practiceCellSize: PracticeCellSize = PracticeCellSize.MEDIUM,
     val penWidthMm: Float = com.pilsacoach.app.core.database.UserPreferences.DEFAULT_PEN_WIDTH_MM,
     val statusMessage: String? = null,
@@ -56,7 +58,8 @@ class SettingsViewModel @Inject constructor(
                     it.copy(
                         dailyTargetMinutes = prefs.dailyTargetMinutes,
                         allowFingerTesting = prefs.allowFingerTesting,
-                        practiceStyle = prefs.practiceStyle,
+                        paperType = prefs.paperType,
+                        toolPosition = prefs.toolPosition,
                         practiceCellSize = prefs.practiceCellSize,
                         penWidthMm = prefs.penWidthMm,
                     )
@@ -98,8 +101,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setPracticeStyle(style: PracticeStyle) {
-        viewModelScope.launch { preferencesRepository.setPracticeStyle(style) }
+    fun setPaperType(paper: PaperType) {
+        viewModelScope.launch { preferencesRepository.setPaperType(paper) }
+    }
+
+    fun setToolPosition(position: ToolPosition) {
+        viewModelScope.launch { preferencesRepository.setToolPosition(position) }
     }
 
     fun setPracticeCellSize(size: PracticeCellSize) {

@@ -17,6 +17,19 @@ enum class WarmupPattern(val displayName: String) {
     CIRCLES("동그라미 긋기"),
 }
 
+/** 한 글자 연습의 화면 배치. 사용자가 고르지 않고 세션을 만들 때 점수에 따라 정한다. */
+@Serializable
+enum class CharLayout(val displayName: String?, val reason: String?) {
+    /** 여러 글자를 한 장에 모아 쓴다. */
+    SHEET(null, null),
+
+    /** 위에서 본보기와 방금 쓴 글자를 크게 비교한다. */
+    COMPARE("크게 비교", "점수가 낮아 크게 보며 고쳐요"),
+
+    /** 가이드에서 혼자 쓰기까지 단계별로 내려가며 쓴다. */
+    STAGES("단계별", "거의 익혀서 가이드를 줄여요"),
+}
+
 @Serializable
 sealed interface SessionCard {
     @Serializable
@@ -30,6 +43,8 @@ sealed interface SessionCard {
     data class SingleCharCard(
         val targetChar: String,
         val structureType: String,
+        /** 이 값이 없던 때 만든 세션은 연습장 배치로 이어진다. */
+        val layout: CharLayout = CharLayout.SHEET,
     ) : SessionCard
 
     @Serializable

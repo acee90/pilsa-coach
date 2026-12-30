@@ -36,6 +36,13 @@ data class RecentAttemptWithFontRow(
     val createdAt: Long,
 )
 
+data class CharSessionScoreRow(
+    @ColumnInfo(name = "target_char")
+    val targetChar: String,
+    @ColumnInfo(name = "avg_score")
+    val avgScore: Float,
+)
+
 @Dao
 interface CharacterAttemptDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -138,6 +145,19 @@ interface CharacterAttemptDao {
         excludeSessionId: Long,
         chars: List<String>,
     ): List<CharacterAttemptEntity>
+
+    /** 글자별로 혼자 쓴 칸의 세션 평균. 최근 세션이 먼저 온다. */
+    @Query(
+        """
+        SELECT target_char, AVG(score_total) AS avg_score
+        FROM character_attempts
+        WHERE target_char IN (:chars)
+          AND cell_stage IN ('BLANK', 'WORD_CELL', 'SENTENCE_CELL', 'DIAGNOSTIC')
+        GROUP BY target_char, session_id
+        ORDER BY MAX(created_at) DESC
+        """,
+    )
+    suspend fun getSessionScoresForChars(chars: List<String>): List<CharSessionScoreRow>
 
     @Query(
         """

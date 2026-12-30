@@ -50,14 +50,15 @@ import com.pilsacoach.app.core.curriculum.SkillTier
 import com.pilsacoach.app.core.database.GridType
 import com.pilsacoach.app.core.database.GuideMode
 import com.pilsacoach.app.core.ink.PracticeDrawingSurface
-import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 
 @Composable
 fun OnboardingScreen(
@@ -102,28 +103,28 @@ fun OnboardingScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "이전 단계",
-                                tint = InkNavy,
+                                tint = PrintGreen,
                             )
                         }
                     }
                     Text(
                         text = "필사코치 시작하기",
                         style = MaterialTheme.typography.titleLarge,
-                        color = InkNavy,
+                        color = PrintGreen,
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${uiState.step.number} / 3",
                         style = MaterialTheme.typography.labelMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     if (uiState.step == OnboardingStep.DIAGNOSTIC) {
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "설정",
-                                tint = InkNavy,
+                                tint = PrintGreen,
                             )
                         }
                     }
@@ -136,8 +137,8 @@ fun OnboardingScreen(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp)),
-                color = InkNavy,
-                trackColor = BorderPaper,
+                color = PrintGreen,
+                trackColor = PrintLine,
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -149,7 +150,7 @@ fun OnboardingScreen(
                     Text(
                         text = "나중에 홈이나 연습 화면에서도 언제든 바꿀 수 있습니다.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     Spacer(modifier = Modifier.height(20.dp))
 
@@ -163,11 +164,11 @@ fun OnboardingScreen(
                                 FontFamily(viewModel.resolvePreviewTypeface(font))
                             }
                             Surface(
-                                color = if (selected) SurfaceElevated else SurfaceWarm,
-                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) SurfaceElevated else SurfaceTint,
+                                shape = PilsaShape,
                                 border = BorderStroke(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) InkNavy else BorderPaper,
+                                    color = if (selected) InkPrimary else PrintLine,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -190,7 +191,7 @@ fun OnboardingScreen(
                                                 Icon(
                                                     imageVector = Icons.Default.CheckCircle,
                                                     contentDescription = "선택됨",
-                                                    tint = InkNavy,
+                                                    tint = PrintGreen,
                                                 )
                                             }
                                         }
@@ -203,7 +204,7 @@ fun OnboardingScreen(
                                         Text(
                                             text = font.licenseNote,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = GuideMuted,
+                                            color = TextMuted,
                                         )
                                     }
                                 }
@@ -213,8 +214,8 @@ fun OnboardingScreen(
 
                     Button(
                         onClick = viewModel::nextStep,
-                        colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = PilsaShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
@@ -230,7 +231,7 @@ fun OnboardingScreen(
                     Text(
                         text = "타이머 압박 없이 예상 분량의 카드 세트를 마치면 오늘 스트릭이 인정됩니다.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -247,11 +248,11 @@ fun OnboardingScreen(
                             val selected = uiState.targetMinutes == minutes
                             val spec = QuotaSpec.forQuotaAndTier(minutes, SkillTier.BEGINNER)
                             Surface(
-                                color = if (selected) SurfaceElevated else SurfaceWarm,
-                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) SurfaceElevated else SurfaceTint,
+                                shape = PilsaShape,
                                 border = BorderStroke(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) InkNavy else BorderPaper,
+                                    color = if (selected) InkPrimary else PrintLine,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -273,17 +274,17 @@ fun OnboardingScreen(
                                                 text = "하루 ${minutes}분",
                                                 fontSize = 22.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = InkNavy,
+                                                color = PrintGreen,
                                             )
                                             if (recommended) {
                                                 Surface(
-                                                    color = InkNavy.copy(alpha = 0.12f),
-                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = PrintGreen.copy(alpha = 0.12f),
+                                                    shape = PilsaShape,
                                                 ) {
                                                     Text(
                                                         text = "추천",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = InkNavy,
+                                                        color = PrintGreen,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                     )
                                                 }
@@ -293,14 +294,14 @@ fun OnboardingScreen(
                                         Text(
                                             text = "초급 구성: 워밍업 + 약점 글자 ${spec.charCount}자 + 단어 ${spec.wordCount}개 + 문장 ${spec.sentenceCount}줄",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = GuideMuted,
+                                            color = TextMuted,
                                         )
                                     }
                                     if (selected) {
                                         Icon(
                                             imageVector = Icons.Default.CheckCircle,
                                             contentDescription = "선택됨",
-                                            tint = InkNavy,
+                                            tint = PrintGreen,
                                         )
                                     }
                                 }
@@ -310,8 +311,8 @@ fun OnboardingScreen(
 
                     Button(
                         onClick = viewModel::nextStep,
-                        colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = PilsaShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
@@ -336,17 +337,17 @@ fun OnboardingScreen(
                             Text(
                                 text = "초기 진단 (${uiState.diagnosticIndex + 1} / 6)",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = InkNavy,
+                                color = PrintGreen,
                             )
                             Text(
                                 text = "가이드 없이 평소 쓰듯 아래 빈 칸에 적어주세요. Day 1 비교 원본으로 저장됩니다.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GuideMuted,
+                                color = TextMuted,
                             )
                         }
                         if (!uiState.allowFingerTesting) {
                             TextButton(onClick = onOpenSettings) {
-                                Text("S펜 전용", color = GuideMuted)
+                                Text("S펜 전용", color = TextMuted)
                             }
                         }
                     }
@@ -355,9 +356,9 @@ fun OnboardingScreen(
 
                     // 본보기는 칸 상단 외부에 표시
                     Surface(
-                        color = SurfaceWarm,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, BorderPaper),
+                        color = SurfaceTint,
+                        shape = PilsaShape,
+                        border = BorderStroke(1.dp, PrintLine),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -371,12 +372,12 @@ fun OnboardingScreen(
                                 Text(
                                     text = uiState.currentStructure.displayName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = InkNavy,
+                                    color = PrintGreen,
                                 )
                                 Text(
                                     text = uiState.currentStructure.description,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = GuideMuted,
+                                    color = TextMuted,
                                 )
                             }
                             Text(
@@ -395,8 +396,8 @@ fun OnboardingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, BorderPaper, RoundedCornerShape(16.dp)),
+                            .clip(PilsaShape)
+                            .border(1.dp, PrintLine, PilsaShape),
                     ) {
                         val brushSizePx = with(density) { 6.dp.toPx() }
                         PracticeDrawingSurface(
@@ -437,8 +438,8 @@ fun OnboardingScreen(
                     ) {
                         OutlinedButton(
                             onClick = viewModel::clearCurrentChar,
-                            border = BorderStroke(1.dp, BorderPaper),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = PilsaShape,
+                            border = BorderStroke(1.dp, PrintLine),
                             modifier = Modifier.height(52.dp),
                         ) {
                             Icon(imageVector = Icons.Default.Refresh, contentDescription = null, tint = InkPrimary)
@@ -448,8 +449,8 @@ fun OnboardingScreen(
                         Button(
                             onClick = viewModel::submitCurrentDiagnosticChar,
                             enabled = !uiState.isSaving,
-                            colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = PilsaShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(52.dp),
@@ -475,7 +476,7 @@ fun OnboardingScreen(
                         Text(
                             text = "손목을 편안히 올려둘 수 있는 여백입니다",
                             fontSize = 12.sp,
-                            color = GuideMuted.copy(alpha = 0.55f),
+                            color = TextMuted.copy(alpha = 0.55f),
                         )
                     }
                 }

@@ -12,12 +12,14 @@ import com.pilsacoach.app.core.curriculum.WarmupPattern
 import com.pilsacoach.app.core.database.GradedSlotRecord
 import com.pilsacoach.app.core.database.GridType
 import com.pilsacoach.app.core.database.GuideMode
+import com.pilsacoach.app.core.database.PaperType
 import com.pilsacoach.app.core.database.PracticeCellSize
-import com.pilsacoach.app.core.database.PracticeStyle
 import com.pilsacoach.app.core.database.SessionRepository
+import com.pilsacoach.app.core.database.ToolPosition
 import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.core.database.UserPreferencesRepository
 import com.pilsacoach.app.core.database.entities.FontProfileEntity
+import com.pilsacoach.app.core.font.BundledFonts
 import com.pilsacoach.app.core.font.FallbackTypefaceResolver
 import com.pilsacoach.app.core.font.FontRepository
 import com.pilsacoach.app.core.hangul.HangulDecomposer
@@ -27,6 +29,8 @@ import com.pilsacoach.app.core.ink.CellSlotMapper
 import com.pilsacoach.app.core.ink.CellStage
 import com.pilsacoach.app.core.ink.PageMetrics
 import com.pilsacoach.app.core.ink.PilsaBrushFactory
+import com.pilsacoach.app.core.ink.PinnedGlyph
+import com.pilsacoach.app.core.ink.PracticeFrame
 import com.pilsacoach.app.core.ink.PracticePage
 import com.pilsacoach.app.core.ink.PracticePagePlanner
 import com.pilsacoach.app.core.ink.StrokeEraser
@@ -93,6 +97,8 @@ data class PracticeSessionUiState(
     val fallbackTypefaces: Map<Char, Typeface> = emptyMap(),
     val hasFallbackGlyph: Boolean = false,
     val isLoadingGuide: Boolean = false,
+    /** 쓰던 중에 글씨 크기를 바꿔 한 장에 두 가지 크기가 섞여 있다. */
+    val isPageResized: Boolean = false,
     val strokes: List<Stroke> = emptyList(),
     val fadedSlotIndices: Set<Int> = emptySet(),
     val isManualEraserMode: Boolean = false,
@@ -100,6 +106,11 @@ data class PracticeSessionUiState(
     val canRedo: Boolean = false,
     val feedback: Map<Int, CardFeedback> = emptyMap(),
     val focused: FocusedAttempt? = null,
+    /** 이미 쓴 칸에 붙잡아 둔 본보기. 글씨체·펜·크기를 바꾼 뒤에만 채워진다. */
+    val pinnedGlyphs: Map<Int, PinnedGlyph> = emptyMap(),
+    /** 설정창에서 보여줄 글씨체 표본과 미리보기 글자. */
+    val fontSamples: Map<String, Typeface> = emptyMap(),
+    val previewGuides: Map<Char, PinnedGlyph> = emptyMap(),
     val noticeMessage: String? = null,
     val noticeTone: SessionNoticeTone = SessionNoticeTone.INFO,
     val comboCount: Int = 0,
@@ -107,6 +118,9 @@ data class PracticeSessionUiState(
     val loadError: String? = null,
 ) {
     val slots: List<CellSlot> get() = page?.slots.orEmpty()
+
+    val isPracticeRecommended: Boolean
+        get() = preferences.isPracticeRecommended && (selectedFont == null || selectedFont.id == BundledFonts.DEFAULT_FONT_ID)
 
     /** 화면에 함께 보이는 카드 범위. */
     val visibleCards: IntRange get() = page?.cardIndices ?: cardIndex..cardIndex
@@ -135,7 +149,7 @@ data class PracticeSessionUiState(
             is SessionCard.WarmupCard ->
                 "워밍업 ${warmupPatternIndex + 1}/${card.patterns.size} · ${currentWarmupPattern?.displayName.orEmpty()}"
             else -> if (visibleCards.first == visibleCards.last) {
-                card.title
+                listOfNotNull(card.title, (card as? SessionCard.SingleCharCard)?.layout?.displayName).joinToString(" · ")
             } else {
                 val shown = visibleCards.mapNotNull { cards.getOrNull(it) }
                 val counts = listOf(
@@ -185,7 +199,11 @@ class PracticeSessionViewModel @Inject constructor(
     private val eraser = StrokeEraser(eraserPaddingPx = 12f)
     private val sessionStartMillis = System.currentTimeMillis()
     private var baseElapsedMillis = 0L
-    private var canvasSize: IntSize = IntSize.Zero
+    private var frameSize: IntSize = IntSize.Zero
+    /** 지금 [PracticeSessionUiState.page]를 만들 때 쓴 크기. 같으면 다시 배치하지 않는다. */
+    private var laidOutMetrics: PageMetrics? = null
+    private var laidOutCard = -1
+    private var previewJob: Job? = null
     private var density: Float = 2f
     private var pxPerMm: Float = density * 160f / 25.4f
     private var currentBrushSizePx: Float = UserPreferences.DEFAULT_PEN_WIDTH_MM * pxPerMm
@@ -225,6 +243,7 @@ class PracticeSessionViewModel @Inject constructor(
 
         viewModelScope.launch {
             preferencesRepository.preferences.collect { prefs ->
+                if (prefs.penWidthMm != _uiState.value.preferences.penWidthMm) pinWrittenGlyphs()
                 _uiState.update { it.copy(preferences = prefs) }
                 rebuildBrush(prefs)
                 relayout()
@@ -265,13 +284,33 @@ class PracticeSessionViewModel @Inject constructor(
         relayout()
     }
 
-    fun onCanvasSizeChanged(size: IntSize) {
-        if (size == canvasSize || size.width <= 0 || size.height <= 0) return
-        canvasSize = size
+    /** 조작부를 포함한 연습 화면 전체 크기. 연습 면의 크기는 [PracticeFrame]이 정한다. */
+    fun onFrameSizeChanged(size: IntSize) {
+        if (size == frameSize || size.width <= 0 || size.height <= 0) return
+        frameSize = size
         relayout()
     }
 
+    /** 설정창을 열 때 글씨체 표본과 미리보기 글자를 준비한다. */
+    fun onSettingsOpened() = loadSettingsPreview()
+
+    private fun loadSettingsPreview() {
+        val font = _uiState.value.selectedFont ?: return
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            val fonts = _uiState.value.fonts
+            val samples = withContext(Dispatchers.IO) { fonts.associate { it.id to typefaceResolver.resolveForFont(it) } }
+            _uiState.update { it.copy(fontSamples = samples) }
+            val glyphs = SETTINGS_PREVIEW_CHARS.associateWith { ch ->
+                PinnedGlyph(font, guideRepository.getGuide(font, ch).guide, typefaceResolver.resolveForGlyph(font, ch).typeface, 0f)
+            }
+            _uiState.update { it.copy(previewGuides = glyphs) }
+        }
+    }
+
     fun selectFont(fontId: String) {
+        if (fontId == _uiState.value.selectedFont?.id) return
+        pinWrittenGlyphs()
         activeFontId = fontId
         sessionFontInitialized = true
         val matched = _uiState.value.fonts.firstOrNull { it.id == fontId }
@@ -280,6 +319,7 @@ class PracticeSessionViewModel @Inject constructor(
             if (_uiState.value.cards.isNotEmpty()) {
                 loadGuidesAndPrefetch(matched)
             }
+            loadSettingsPreview()
         }
         viewModelScope.launch {
             fontRepository.selectFont(fontId)
@@ -313,8 +353,18 @@ class PracticeSessionViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.setGridType(gridType) }
     }
 
-    fun setPracticeStyle(style: PracticeStyle) {
-        viewModelScope.launch { preferencesRepository.setPracticeStyle(style) }
+    fun setPaperType(paper: PaperType) {
+        viewModelScope.launch { preferencesRepository.setPaperType(paper) }
+    }
+
+    fun setToolPosition(position: ToolPosition) {
+        viewModelScope.launch { preferencesRepository.setToolPosition(position) }
+    }
+
+    /** 연습 화면 설정과 글씨체를 한 번에 바꾼다. 추천값으로 맞출 때와 그것을 되돌릴 때 쓴다. */
+    fun applyPracticeSettings(target: UserPreferences, fontId: String) {
+        selectFont(fontId)
+        viewModelScope.launch { preferencesRepository.setPracticeSettings(target) }
     }
 
     fun setPracticeCellSize(size: PracticeCellSize) {
@@ -412,11 +462,17 @@ class PracticeSessionViewModel @Inject constructor(
                 fadedSlotIndices = emptySet(),
                 feedback = emptyMap(),
                 focused = null,
+                pinnedGlyphs = emptyMap(),
                 noticeMessage = null,
                 warmupCompleted = false,
             )
         }
-        if (current.isNotEmpty()) {
+        if (_uiState.value.isPageResized) {
+            // 비운 장은 새 크기로만 다시 채운다. 칸이 달라지므로 취소 기록도 함께 비운다.
+            resetStrokes()
+            laidOutMetrics = null
+            relayout()
+        } else if (current.isNotEmpty()) {
             commitStrokes(emptyList())
         }
     }
@@ -558,6 +614,7 @@ class PracticeSessionViewModel @Inject constructor(
                 fadedSlotIndices = emptySet(),
                 feedback = emptyMap(),
                 focused = null,
+                pinnedGlyphs = emptyMap(),
             )
         }
         resetStrokes()
@@ -669,13 +726,14 @@ class PracticeSessionViewModel @Inject constructor(
     ): List<CachedGrade> {
         val slots = state.slots.filter { it.isWritable && !strokesBySlot[it.index].isNullOrEmpty() }
         val guides = HashMap<Char, GlyphGuideData>()
-        for (ch in slots.map { it.targetChar }.distinct()) {
+        val pinned = state.pinnedGlyphs
+        for (ch in slots.filter { pinned[it.index]?.guide == null }.map { it.targetChar }.distinct()) {
             guides[ch] = guideRepository.getGuide(font, ch).guide
         }
         return withContext(Dispatchers.Default) {
             slots.map { slot ->
                 val strokes = strokesBySlot.getValue(slot.index)
-                val guide = guides.getValue(slot.targetChar)
+                val guide = pinned[slot.index]?.guide ?: guides.getValue(slot.targetChar)
                 cache[slot.index]
                     ?.takeIf { it.guide === guide && it.record.slot == slot && it.record.strokes == strokes }
                     ?: run {
@@ -687,7 +745,7 @@ class PracticeSessionViewModel @Inject constructor(
                             userPolylines = polylines,
                             expectedBaselineY = if (inSentence) 0.86f else null,
                         )
-                        CachedGrade(guide, polylines, GradedSlotRecord(slot, strokes, brushPx, result))
+                        CachedGrade(guide, polylines, GradedSlotRecord(slot, strokes, pinned[slot.index]?.brushSizePx ?: brushPx, result))
                     }
             }
         }
@@ -765,33 +823,42 @@ class PracticeSessionViewModel @Inject constructor(
     }
 
     private fun pageMetrics(state: PracticeSessionUiState): PageMetrics? {
-        if (canvasSize.width <= 0 || canvasSize.height <= 0) return null
-        return PageMetrics(
-            style = state.preferences.practiceStyle,
-            width = canvasSize.width.toFloat(),
-            height = canvasSize.height.toFloat(),
-            cellSize = state.preferences.practiceCellSize.cellMm * pxPerMm,
-            density = density,
-        )
+        if (frameSize.width <= 0 || frameSize.height <= 0) return null
+        return PracticeFrame(frameSize.width, frameSize.height, density)
+            .metrics(state.preferences.practiceCellSize, pxPerMm)
     }
 
     /**
-     * 현재 카드부터 한 장을 다시 배치한다. 스타일·크기·화면이 바뀌면 기존 획의 좌표가 맞지 않으므로
-     * 쓰던 글자는 저장하고, 아직 쓰지 않은 글자부터 새로 시작한다.
+     * 현재 카드부터 한 장을 배치한다. 노트 종류나 도구 위치는 배치에 영향을 주지 않는다.
+     * 쓰던 중에 글씨 크기만 바뀌면 쓴 줄은 그대로 두고 남은 줄만 새 크기로 채운다.
+     * 화면 크기가 바뀌면 획의 좌표가 맞지 않으므로 쓰던 글자를 저장하고 쓰지 않은 글자부터 새로 시작한다.
      */
     private fun relayout() {
         val state = _uiState.value
         val metrics = pageMetrics(state) ?: return
         if (state.cards.isEmpty()) return
-        if (PracticePagePlanner.pageFrom(state.cards, state.cardIndex, metrics) == state.page) return
+        if (metrics == laidOutMetrics && state.cardIndex == laidOutCard && state.page != null) return
+
+        val previous = laidOutMetrics
+        val page = state.page
+        val hasInk = state.strokes.isNotEmpty()
+        val onlyCellSizeChanged = previous != null && previous.copy(cellSize = metrics.cellSize) == metrics
+        val isWarmup = state.currentCard is SessionCard.WarmupCard
+
+        if (hasInk && onlyCellSizeChanged) {
+            // 워밍업 선은 글씨 크기와 상관없으므로 쓰던 획을 그대로 둔다.
+            if (page != null && !isWarmup) resizeUnwrittenRows(state, page, metrics)
+            laidOutMetrics = metrics
+            return
+        }
 
         var startIndex = state.cardIndex
-        if (state.strokes.isNotEmpty()) {
+        if (hasInk) {
             liveScoreJob?.cancel()
             savePageAsync(state)
             startIndex = firstUnwrittenCard(state) ?: state.cardIndex
             resetPageInk()
-            if (state.currentCard !is SessionCard.WarmupCard) {
+            if (!isWarmup) {
                 _uiState.update {
                     it.copy(
                         noticeMessage = "쓰던 글자는 저장했어요. 바뀐 화면에서 이어 쓰세요.",
@@ -800,13 +867,45 @@ class PracticeSessionViewModel @Inject constructor(
                 }
             }
         }
+        if (!hasInk) resetStrokes()
         slotCache = emptyMap()
         persistedSlotStrokes.clear()
-        val page = PracticePagePlanner.pageFrom(state.cards, startIndex, metrics)
-        _uiState.update { it.copy(cardIndex = startIndex, page = page) }
-        if (page.cardIndices != state.page?.cardIndices || state.glyphGuides.isEmpty()) {
+        val newPage = PracticePagePlanner.pageFrom(state.cards, startIndex, metrics)
+        laidOutMetrics = metrics
+        laidOutCard = startIndex
+        _uiState.update { it.copy(cardIndex = startIndex, page = newPage, isPageResized = false) }
+        if (newPage.cardIndices != page?.cardIndices || state.glyphGuides.isEmpty()) {
             state.selectedFont?.let { loadGuidesAndPrefetch(it) }
         }
+    }
+
+    private fun resizeUnwrittenRows(state: PracticeSessionUiState, page: PracticePage, metrics: PageMetrics) {
+        val written = groupStrokesBySlot(state.strokes, page.slots).keys
+        val resized = PracticePagePlanner.resizeUnwritten(state.cards, page, written, metrics)
+        // 배치가 바뀌면 사라진 칸에 썼던 획을 되살릴 자리가 없다. 지금 보이는 획에 이르기까지의 취소 기록만 남긴다.
+        val reachable = history.take(historyIndex + 1)
+            .takeLastWhile { snapshot -> snapshot.all { old -> state.strokes.any { it === old } } }
+        history.clear()
+        history.addAll(reachable.ifEmpty { listOf(state.strokes) })
+        historyIndex = history.lastIndex
+        _uiState.update { it.copy(page = resized, isPageResized = true, canUndo = historyIndex > 0, canRedo = false) }
+    }
+
+    /** 지금까지 쓴 칸에 현재 글씨체와 펜 굵기를 붙잡아 둔다. 글씨체나 펜을 바꾸기 직전에 부른다. */
+    private fun pinWrittenGlyphs() {
+        val state = _uiState.value
+        val font = state.selectedFont ?: return
+        if (state.strokes.isEmpty() || state.slots.isEmpty()) return
+        val written = groupStrokesBySlot(state.strokes, state.slots).keys
+        val added = state.slots.filter { it.index in written && it.index !in state.pinnedGlyphs }.associate { slot ->
+            slot.index to PinnedGlyph(
+                font = font,
+                guide = state.glyphGuides[slot.targetChar],
+                typeface = state.fallbackTypefaces[slot.targetChar],
+                brushSizePx = currentBrushSizePx,
+            )
+        }
+        if (added.isNotEmpty()) _uiState.update { it.copy(pinnedGlyphs = it.pinnedGlyphs + added) }
     }
 
     private fun loadGuidesAndPrefetch(font: FontProfileEntity) {
@@ -864,6 +963,7 @@ class PracticeSessionViewModel @Inject constructor(
 
     companion object {
         private const val PREFETCH_CARDS = 4
+        private val SETTINGS_PREVIEW_CHARS = "별몸달빛꽃".toList()
         private const val LIVE_PREVIEW_DEBOUNCE_MS = 900L
         private const val QUICK_PREVIEW_DEBOUNCE_MS = 180L
     }

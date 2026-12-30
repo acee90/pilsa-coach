@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -43,15 +42,16 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pilsacoach.app.ui.components.BeforeAfterStrokeCard
-import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.ScoreGood
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -79,7 +79,7 @@ fun SessionReportScreen(
         val report = uiState.report
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = InkNavy)
+                CircularProgressIndicator(color = PrintGreen)
             }
             return@Scaffold
         }
@@ -111,13 +111,13 @@ fun SessionReportScreen(
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text("오늘의 연습 리포트", style = MaterialTheme.typography.titleLarge, color = InkNavy)
+            Text("오늘의 연습 리포트", style = MaterialTheme.typography.titleLarge, color = PrintGreen)
 
             // 메인 점수 + 스트릭 카드
             Surface(
                 color = SurfaceElevated,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -130,17 +130,17 @@ fun SessionReportScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text("평균 점수", style = MaterialTheme.typography.labelMedium, color = GuideMuted)
+                            Text("평균 점수", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                             Text(
                                 text = "${animatedAvg}점",
                                 fontSize = 44.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (report.averageScore >= 80f) ScoreGood else InkNavy,
+                                color = if (report.averageScore >= 80f) ScoreGood else PrintGreen,
                             )
                         }
                         Surface(
                             color = ScoreGood.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = PilsaShape,
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -160,15 +160,15 @@ fun SessionReportScreen(
                     Text(
                         text = "완료 글자 ${report.completedChars}자 · 참고 소요 시간 ${elapsedMinutes}분 ${elapsedSeconds}초",
                         style = MaterialTheme.typography.labelSmall,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
 
                     // 구체적 칭찬 메시지
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         report.praiseMessages.forEach { msg ->
                             Surface(
-                                color = SurfaceWarm,
-                                shape = RoundedCornerShape(10.dp),
+                                color = SurfaceTint,
+                                shape = PilsaShape,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
@@ -187,9 +187,9 @@ fun SessionReportScreen(
             // 6대 구조 변화 칩
             if (report.structureDeltas.isNotEmpty()) {
                 Surface(
-                    color = SurfaceWarm,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, BorderPaper),
+                    color = SurfaceTint,
+                    shape = PilsaShape,
+                    border = BorderStroke(1.dp, PrintLine),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -210,12 +210,12 @@ fun SessionReportScreen(
                                 val color = when {
                                     (item.deltaFromPrev ?: 0f) >= 0.5f -> ScoreGood
                                     (item.deltaFromPrev ?: 0f) <= -0.5f -> ScoreWarn
-                                    else -> InkNavy
+                                    else -> PrintGreen
                                 }
                                 Surface(
                                     color = SurfaceElevated,
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, BorderPaper),
+                                    shape = PilsaShape,
+                                    border = BorderStroke(1.dp, PrintLine),
                                 ) {
                                     Text(
                                         text = "${item.structure.representativeChar} ${item.structure.shortLabel} · ${item.todayScore.roundToInt()}점$deltaLabel",
@@ -246,16 +246,16 @@ fun SessionReportScreen(
             ) {
                 OutlinedButton(
                     onClick = onOpenAnalytics,
-                    border = BorderStroke(1.dp, BorderPaper),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = PilsaShape,
+                    border = BorderStroke(1.dp, PrintLine),
                     modifier = Modifier.weight(1f).height(52.dp),
                 ) {
-                    Text("약점 분석 보기", color = InkNavy)
+                    Text("약점 분석 보기", color = PrintGreen)
                 }
                 Button(
                     onClick = onGoHome,
-                    colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = PilsaShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                     modifier = Modifier.weight(1f).height(52.dp),
                 ) {
                     Text("홈으로 돌아가기")

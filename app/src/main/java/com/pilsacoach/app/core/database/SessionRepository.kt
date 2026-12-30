@@ -1,6 +1,7 @@
 package com.pilsacoach.app.core.database
 
 import androidx.room.withTransaction
+import com.pilsacoach.app.core.curriculum.CharLayoutPlanner
 import com.pilsacoach.app.core.curriculum.CorpusRepository
 import com.pilsacoach.app.core.curriculum.ImprovementHighlight
 import com.pilsacoach.app.core.curriculum.ReportPraiseBuilder
@@ -241,7 +242,7 @@ class SessionRepository @Inject constructor(
             corpus = corpus,
             stats = stats,
             recentChars = recentChars,
-        )
+        ).withCharLayouts()
         sessionDao.insert(
             PracticeSessionEntity(
                 sessionType = "DAILY_MIX",
@@ -254,6 +255,18 @@ class SessionRepository @Inject constructor(
                 startedAt = System.currentTimeMillis(),
             ),
         )
+    }
+
+    private suspend fun List<SessionCard>.withCharLayouts(): List<SessionCard> {
+        val chars = filterIsInstance<SessionCard.SingleCharCard>()
+        if (chars.isEmpty()) return this
+        val ownScores = attemptDao.getSessionScoresForChars(chars.map { it.targetChar })
+            .distinctBy { it.targetChar }
+            .associate { it.targetChar to it.avgScore }
+        val structureScores = statDao.observeAll().first()
+            .filter { it.attemptCount > 0 }
+            .associate { it.key to it.emaScore }
+        return CharLayoutPlanner.assign(this, CharLayoutPlanner.scoresFor(chars, ownScores, structureScores))
     }
 
     suspend fun createWeakFocusSession(fontId: String, structure: HangulStructureType): Long =
@@ -269,7 +282,7 @@ class SessionRepository @Inject constructor(
                 structure = structure,
                 corpus = corpus,
                 recentChars = recentChars,
-            )
+            ).withCharLayouts()
             sessionDao.insert(
                 PracticeSessionEntity(
                     sessionType = "WEAK_FOCUS",

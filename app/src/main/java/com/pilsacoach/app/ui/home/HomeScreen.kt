@@ -46,15 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.ScoreGood
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 import kotlin.math.roundToInt
 
 @Composable
@@ -98,17 +99,17 @@ fun HomeScreen(
                         text = "필사코치",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = InkNavy,
+                        color = PrintGreen,
                     )
                     Surface(
-                        color = SurfaceWarm,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, BorderPaper),
+                        color = SurfaceTint,
+                        shape = PilsaShape,
+                        border = BorderStroke(1.dp, PrintLine),
                     ) {
                         Text(
                             text = uiState.skillTier.displayName,
                             style = MaterialTheme.typography.labelMedium,
-                            color = InkNavy,
+                            color = PrintGreen,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -119,8 +120,8 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        color = if (uiState.streakDays > 0) ScoreGood.copy(alpha = 0.14f) else SurfaceWarm,
-                        shape = RoundedCornerShape(10.dp),
+                        color = if (uiState.streakDays > 0) ScoreGood.copy(alpha = 0.14f) else SurfaceTint,
+                        shape = PilsaShape,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -130,14 +131,14 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.LocalFireDepartment,
                                 contentDescription = null,
-                                tint = if (uiState.streakDays > 0) ScoreGood else GuideMuted,
+                                tint = if (uiState.streakDays > 0) ScoreGood else TextMuted,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
                                 text = "${uiState.streakDays}일 연속",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (uiState.streakDays > 0) ScoreGood else GuideMuted,
+                                color = if (uiState.streakDays > 0) ScoreGood else TextMuted,
                             )
                         }
                     }
@@ -145,7 +146,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "설정",
-                            tint = InkNavy,
+                            tint = PrintGreen,
                         )
                     }
                 }
@@ -154,8 +155,8 @@ fun HomeScreen(
             // 메인 오늘 연습 카드
             Surface(
                 color = SurfaceElevated,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -176,7 +177,7 @@ fun HomeScreen(
                             Text(
                                 text = "현재 폰트: ${uiState.selectedFont?.displayName?.substringBefore(" (") ?: "나눔바른펜"}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = GuideMuted,
+                                color = TextMuted,
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -186,7 +187,7 @@ fun HomeScreen(
                                     onClick = { viewModel.selectQuotaMinutes(minutes) },
                                     label = { Text("${minutes}분") },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = InkNavy,
+                                        selectedContainerColor = InkPrimary,
                                         selectedLabelColor = SurfaceElevated,
                                     ),
                                 )
@@ -196,8 +197,8 @@ fun HomeScreen(
 
                     val spec = uiState.quotaSpec
                     Surface(
-                        color = SurfaceWarm,
-                        shape = RoundedCornerShape(12.dp),
+                        color = SurfaceTint,
+                        shape = PilsaShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -225,12 +226,12 @@ fun HomeScreen(
                                 Text(
                                     text = "진행 중인 세션이 있어요",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = InkNavy,
+                                    color = PrintGreen,
                                 )
                                 Text(
                                     text = "${resumable.currentCardIndex} / ${resumable.totalCards}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = GuideMuted,
+                                    color = TextMuted,
                                 )
                             }
                             LinearProgressIndicator(
@@ -239,8 +240,8 @@ fun HomeScreen(
                                     .fillMaxWidth()
                                     .height(7.dp)
                                     .clip(RoundedCornerShape(4.dp)),
-                                color = InkNavy,
-                                trackColor = BorderPaper,
+                                color = PrintGreen,
+                                trackColor = PrintLine,
                             )
                         }
                     }
@@ -248,8 +249,8 @@ fun HomeScreen(
                     Button(
                         onClick = { viewModel.startOrResumeDailySession(onOpenSession) },
                         enabled = !uiState.isStartingSession,
-                        colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = PilsaShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -272,9 +273,9 @@ fun HomeScreen(
 
             // 약점 Top 2 카드
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -289,10 +290,10 @@ fun HomeScreen(
                         Text("현재 집중할 약점 조합 Top 2", style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(
                             onClick = onOpenAnalytics,
-                            border = BorderStroke(1.dp, BorderPaper),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = PilsaShape,
+                            border = BorderStroke(1.dp, PrintLine),
                         ) {
-                            Text("전체 분석", color = InkNavy)
+                            Text("전체 분석", color = PrintGreen)
                         }
                     }
 
@@ -303,7 +304,7 @@ fun HomeScreen(
                         uiState.weakTop2.forEach { item ->
                             Surface(
                                 color = SurfaceElevated,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = PilsaShape,
                                 border = BorderStroke(1.dp, ScoreWarn.copy(alpha = 0.5f)),
                                 modifier = Modifier
                                     .weight(1f)
@@ -324,7 +325,7 @@ fun HomeScreen(
                                             text = item.structure.representativeChar.toString(),
                                             fontSize = 28.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = InkNavy,
+                                            color = PrintGreen,
                                         )
                                         Text(
                                             text = item.emaScore?.let { "${it.roundToInt()}점" } ?: "미측정",
@@ -345,12 +346,12 @@ fun HomeScreen(
                                         Text(
                                             text = "집중 연습 시작",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = InkNavy,
+                                            color = PrintGreen,
                                         )
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                             contentDescription = null,
-                                            tint = InkNavy,
+                                            tint = PrintGreen,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
@@ -375,7 +376,7 @@ fun HomeScreen(
                 )
                 ShortcutCard(
                     title = "자유 캔버스",
-                    subtitle = "3칸·단어·문장 자유 테스트",
+                    subtitle = "글자·단어·문장 자유 연습",
                     icon = Icons.Default.EditNote,
                     onClick = onOpenSandbox,
                     modifier = Modifier.weight(1f),
@@ -397,8 +398,8 @@ fun HomeScreen(
 @Composable
 private fun RoutinePreviewStep(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, color = InkNavy)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = GuideMuted)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = PrintGreen)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }
 
@@ -411,18 +412,18 @@ private fun ShortcutCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = SurfaceWarm,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, BorderPaper),
+        color = SurfaceTint,
+        shape = PilsaShape,
+        border = BorderStroke(1.dp, PrintLine),
         modifier = modifier.clickable(onClick = onClick),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = InkNavy)
+            Icon(imageVector = icon, contentDescription = null, tint = PrintGreen)
             Text(title, style = MaterialTheme.typography.titleMedium, color = InkPrimary)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = GuideMuted)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TextMuted)
         }
     }
 }

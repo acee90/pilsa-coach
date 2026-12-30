@@ -79,15 +79,16 @@ import com.pilsacoach.app.core.database.UserPreferences
 import com.pilsacoach.app.core.ink.CellStage
 import com.pilsacoach.app.core.ink.PracticeDrawingSurface
 import com.pilsacoach.app.core.scoring.ScoringMetric
-import com.pilsacoach.app.ui.theme.BorderPaper
 import com.pilsacoach.app.ui.theme.CanvasPaper
-import com.pilsacoach.app.ui.theme.GuideMuted
-import com.pilsacoach.app.ui.theme.InkNavy
 import com.pilsacoach.app.ui.theme.InkPrimary
+import com.pilsacoach.app.ui.theme.PilsaShape
+import com.pilsacoach.app.ui.theme.PrintGreen
+import com.pilsacoach.app.ui.theme.PrintLine
 import com.pilsacoach.app.ui.theme.ScoreGood
 import com.pilsacoach.app.ui.theme.ScoreWarn
 import com.pilsacoach.app.ui.theme.SurfaceElevated
-import com.pilsacoach.app.ui.theme.SurfaceWarm
+import com.pilsacoach.app.ui.theme.SurfaceTint
+import com.pilsacoach.app.ui.theme.TextMuted
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -149,18 +150,18 @@ fun PracticePrototypeScreen(
                     Text(
                         text = "필사코치",
                         style = MaterialTheme.typography.titleLarge,
-                        color = InkNavy,
+                        color = PrintGreen,
                     )
                     uiState.currentStructureTag?.let { tag ->
                         Surface(
-                            color = SurfaceWarm,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, BorderPaper),
+                            color = SurfaceTint,
+                            shape = PilsaShape,
+                            border = BorderStroke(1.dp, PrintLine),
                         ) {
                             Text(
                                 text = tag,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = InkNavy,
+                                color = PrintGreen,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
@@ -168,7 +169,7 @@ fun PracticePrototypeScreen(
                     if (uiState.comboCount >= 2) {
                         Surface(
                             color = ScoreGood.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = PilsaShape,
                         ) {
                             Text(
                                 text = "${uiState.comboCount}연속",
@@ -185,8 +186,8 @@ fun PracticePrototypeScreen(
                     Box {
                         OutlinedButton(
                             onClick = { fontMenuExpanded = true },
-                            border = BorderStroke(1.dp, BorderPaper),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = PilsaShape,
+                            border = BorderStroke(1.dp, PrintLine),
                         ) {
                             Text(
                                 text = uiState.selectedFont?.displayName?.substringBefore(" (") ?: "폰트 선택",
@@ -214,7 +215,7 @@ fun PracticePrototypeScreen(
                                             Text(
                                                 text = font.displayName,
                                                 fontWeight = if (font.isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (font.isSelected) InkNavy else InkPrimary,
+                                                color = if (font.isSelected) PrintGreen else InkPrimary,
                                             )
                                             Text(
                                                 text = font.licenseNote,
@@ -234,7 +235,7 @@ fun PracticePrototypeScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Surface(
                             color = ScoreWarn.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = PilsaShape,
                         ) {
                             Text(
                                 text = "기본체 대체",
@@ -248,14 +249,14 @@ fun PracticePrototypeScreen(
                         Icon(
                             imageVector = Icons.Default.BarChart,
                             contentDescription = "약점 분석",
-                            tint = InkNavy,
+                            tint = PrintGreen,
                         )
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "설정",
-                            tint = InkNavy,
+                            tint = PrintGreen,
                         )
                     }
                 }
@@ -279,22 +280,22 @@ fun PracticePrototypeScreen(
                             onClick = { viewModel.selectMode(mode) },
                             label = { Text(mode.label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = InkNavy,
+                                selectedContainerColor = InkPrimary,
                                 selectedLabelColor = SurfaceElevated,
-                                containerColor = SurfaceWarm,
+                                containerColor = SurfaceTint,
                                 labelColor = InkPrimary,
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = uiState.mode == mode,
-                                borderColor = BorderPaper,
+                                borderColor = PrintLine,
                             ),
                         )
                     }
                     uiState.focusStructure?.let { focus ->
                         Surface(
                             color = ScoreWarn.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = PilsaShape,
                         ) {
                             Row(
                                 modifier = Modifier.padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
@@ -327,19 +328,19 @@ fun PracticePrototypeScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "이전 샘플",
-                            tint = InkNavy,
+                            tint = PrintGreen,
                         )
                     }
                     Text(
                         text = "${uiState.sampleIndex + 1} / ${uiState.activeSamples.size}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     IconButton(onClick = viewModel::nextSample) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = "다음 샘플",
-                            tint = InkNavy,
+                            tint = PrintGreen,
                         )
                     }
                 }
@@ -347,9 +348,9 @@ fun PracticePrototypeScreen(
 
             // 보조 컨트롤 바 (Undo/Redo, 지우개, 비우기, 펜 두께/획 보정, 가이드 팝오버)
             Surface(
-                color = SurfaceWarm,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, BorderPaper),
+                color = SurfaceTint,
+                shape = PilsaShape,
+                border = BorderStroke(1.dp, PrintLine),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -363,14 +364,14 @@ fun PracticePrototypeScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Undo,
                                     contentDescription = "실행 취소",
-                                    tint = if (uiState.canUndo) InkPrimary else GuideMuted.copy(alpha = 0.45f),
+                                    tint = if (uiState.canUndo) InkPrimary else TextMuted.copy(alpha = 0.45f),
                                 )
                             }
                             IconButton(onClick = viewModel::redo, enabled = uiState.canRedo) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Redo,
                                     contentDescription = "다시 실행",
-                                    tint = if (uiState.canRedo) InkPrimary else GuideMuted.copy(alpha = 0.45f),
+                                    tint = if (uiState.canRedo) InkPrimary else TextMuted.copy(alpha = 0.45f),
                                 )
                             }
                             FilterChip(
@@ -385,7 +386,7 @@ fun PracticePrototypeScreen(
                                 },
                                 label = { Text("지우개") },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = InkNavy,
+                                    selectedContainerColor = InkPrimary,
                                     selectedLabelColor = SurfaceElevated,
                                     selectedLeadingIconColor = SurfaceElevated,
                                 ),
@@ -405,11 +406,11 @@ fun PracticePrototypeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = null,
-                                    tint = InkNavy,
+                                    tint = PrintGreen,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("가이드 옵션", color = InkNavy)
+                                Text("가이드 옵션", color = PrintGreen)
                             }
                             DropdownMenu(
                                 expanded = guideMenuExpanded,
@@ -434,7 +435,7 @@ fun PracticePrototypeScreen(
                                             label = { Text("원본 옅게") },
                                         )
                                     }
-                                    HorizontalDivider(color = BorderPaper)
+                                    HorizontalDivider(color = PrintLine)
                                     Text(
                                         text = "투명도 ${(uiState.preferences.guideOpacity * 100).roundToInt()}%",
                                         style = MaterialTheme.typography.labelMedium,
@@ -443,9 +444,9 @@ fun PracticePrototypeScreen(
                                         value = uiState.preferences.guideOpacity,
                                         onValueChange = viewModel::setGuideOpacity,
                                         valueRange = UserPreferences.MIN_GUIDE_OPACITY..UserPreferences.MAX_GUIDE_OPACITY,
-                                        colors = SliderDefaults.colors(thumbColor = InkNavy, activeTrackColor = InkNavy),
+                                        colors = SliderDefaults.colors(thumbColor = PrintGreen, activeTrackColor = PrintGreen),
                                     )
-                                    HorizontalDivider(color = BorderPaper)
+                                    HorizontalDivider(color = PrintLine)
                                     Text("격자 형식", style = MaterialTheme.typography.labelMedium)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(
@@ -479,7 +480,7 @@ fun PracticePrototypeScreen(
                                 value = uiState.preferences.brushSizeDp,
                                 onValueChange = viewModel::setBrushSizeDp,
                                 valueRange = UserPreferences.MIN_BRUSH_SIZE_DP..UserPreferences.MAX_BRUSH_SIZE_DP,
-                                colors = SliderDefaults.colors(thumbColor = InkNavy, activeTrackColor = InkNavy),
+                                colors = SliderDefaults.colors(thumbColor = PrintGreen, activeTrackColor = PrintGreen),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -492,7 +493,7 @@ fun PracticePrototypeScreen(
                                 value = uiState.preferences.stabilizationRatio,
                                 onValueChange = viewModel::setStabilizationRatio,
                                 valueRange = 0f..1f,
-                                colors = SliderDefaults.colors(thumbColor = InkNavy, activeTrackColor = InkNavy),
+                                colors = SliderDefaults.colors(thumbColor = PrintGreen, activeTrackColor = PrintGreen),
                             )
                         }
                     }
@@ -527,8 +528,8 @@ fun PracticePrototypeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
-                    color = InkNavy,
-                    trackColor = BorderPaper,
+                    color = PrintGreen,
+                    trackColor = PrintLine,
                 )
             } else {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -545,7 +546,7 @@ fun PracticePrototypeScreen(
                         Text(
                             text = stage.label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (stage == CellStage.BLANK) InkNavy else GuideMuted,
+                            color = if (stage == CellStage.BLANK) PrintGreen else TextMuted,
                         )
                     }
                 }
@@ -556,8 +557,8 @@ fun PracticePrototypeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderPaper, RoundedCornerShape(16.dp)),
+                    .clip(PilsaShape)
+                    .border(1.dp, PrintLine, PilsaShape),
             ) {
                 val brushSizePx = with(density) { uiState.preferences.brushSizeDp.dp.toPx() }
                 PracticeDrawingSurface(
@@ -596,8 +597,8 @@ fun PracticePrototypeScreen(
             ) {
                 OutlinedButton(
                     onClick = viewModel::clearCanvas,
-                    border = BorderStroke(1.dp, BorderPaper),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = PilsaShape,
+                    border = BorderStroke(1.dp, PrintLine),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -612,8 +613,8 @@ fun PracticePrototypeScreen(
                 Button(
                     onClick = viewModel::gradeCurrentCard,
                     enabled = !uiState.isGrading,
-                    colors = ButtonDefaults.buttonColors(containerColor = InkNavy),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = PilsaShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = PrintGreen),
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
@@ -627,15 +628,15 @@ fun PracticePrototypeScreen(
 
                 OutlinedButton(
                     onClick = viewModel::nextSample,
-                    border = BorderStroke(1.dp, BorderPaper),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = PilsaShape,
+                    border = BorderStroke(1.dp, PrintLine),
                 ) {
-                    Text("다음", color = InkNavy)
+                    Text("다음", color = PrintGreen)
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = InkNavy,
+                        tint = PrintGreen,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -646,7 +647,7 @@ fun PracticePrototypeScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     color = ScoreWarn.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = PilsaShape,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -679,12 +680,12 @@ fun PracticePrototypeScreen(
                     Text(
                         text = "총 ${uiState.strokes.size}획 · S펜 사이드 버튼 홀드 = 획 단위 지우개",
                         style = MaterialTheme.typography.labelSmall,
-                        color = GuideMuted,
+                        color = TextMuted,
                     )
                     Text(
                         text = if (uiState.preferences.allowFingerTesting) "S펜 + 손가락 테스트 ON" else "S펜 전용",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.preferences.allowFingerTesting) ScoreWarn else InkNavy,
+                        color = if (uiState.preferences.allowFingerTesting) ScoreWarn else PrintGreen,
                     )
                 }
             }
@@ -699,7 +700,7 @@ fun PracticePrototypeScreen(
                 Text(
                     text = "손목을 편안히 올려둘 수 있는 여백입니다",
                     fontSize = 12.sp,
-                    color = GuideMuted.copy(alpha = 0.55f),
+                    color = TextMuted.copy(alpha = 0.55f),
                 )
             }
         }
@@ -718,12 +719,12 @@ private fun GradingFeedbackCard(summary: GradingSummary) {
     val accentColor = when {
         result.scoreTotal >= 80f -> ScoreGood
         result.shouldSuggestRetry -> ScoreWarn
-        else -> InkNavy
+        else -> PrintGreen
     }
 
     Surface(
-        color = SurfaceWarm,
-        shape = RoundedCornerShape(14.dp),
+        color = SurfaceTint,
+        shape = PilsaShape,
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -749,7 +750,7 @@ private fun GradingFeedbackCard(summary: GradingSummary) {
                     if (result.shouldSuggestRetry) {
                         Surface(
                             color = ScoreWarn.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = PilsaShape,
                         ) {
                             Text(
                                 text = "한 번 더 써볼까요?",
@@ -801,13 +802,13 @@ private fun GradingFeedbackCard(summary: GradingSummary) {
 private fun MiniScoreChip(label: String, score: Float) {
     Surface(
         color = SurfaceElevated,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, BorderPaper),
+        shape = PilsaShape,
+        border = BorderStroke(1.dp, PrintLine),
     ) {
         Text(
             text = "$label ${score.roundToInt()}",
             style = MaterialTheme.typography.labelSmall,
-            color = GuideMuted,
+            color = TextMuted,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
@@ -821,12 +822,12 @@ private fun MetricMiniBar(
     modifier: Modifier = Modifier,
 ) {
     val isWeak = weakMetric == metric
-    val barColor = if (isWeak) ScoreWarn else InkNavy
+    val barColor = if (isWeak) ScoreWarn else PrintGreen
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = "${metric.displayName.take(4)} ${score.roundToInt()}",
             style = MaterialTheme.typography.labelSmall,
-            color = if (isWeak) ScoreWarn else GuideMuted,
+            color = if (isWeak) ScoreWarn else TextMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -837,7 +838,7 @@ private fun MetricMiniBar(
                 .height(5.dp)
                 .clip(RoundedCornerShape(3.dp)),
             color = barColor,
-            trackColor = BorderPaper,
+            trackColor = PrintLine,
         )
     }
 }
