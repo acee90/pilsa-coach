@@ -18,6 +18,7 @@ import androidx.navigation.navArgument
 import com.pilsacoach.app.core.database.UserPreferencesRepository
 import com.pilsacoach.app.ui.analytics.AnalyticsScreen
 import com.pilsacoach.app.ui.analytics.DailyRecordScreen
+import com.pilsacoach.app.ui.analytics.RewritePracticeScreen
 import com.pilsacoach.app.ui.customtext.CustomTextScreen
 import com.pilsacoach.app.ui.home.HomeScreen
 import com.pilsacoach.app.ui.onboarding.OnboardingScreen
@@ -43,6 +44,7 @@ object NavRoutes {
     const val PRACTICE_SANDBOX_WITH_FOCUS = "practice_sandbox?focusStructure={focusStructure}"
     const val ANALYTICS = "analytics"
     const val DAY_RECORD = "day_record/{epochDay}"
+    const val REWRITE = "rewrite?attemptIds={attemptIds}"
     const val CUSTOM_TEXT_LIST = "custom_text_list"
     const val SETTINGS = "settings"
 
@@ -51,6 +53,8 @@ object NavRoutes {
     fun reportRoute(sessionId: Long): String = "report/$sessionId"
 
     fun dayRecordRoute(epochDay: Long): String = "day_record/$epochDay"
+
+    fun rewriteRoute(attemptIds: List<Long>): String = "rewrite?attemptIds=${attemptIds.joinToString(",")}"
 
     fun practiceSandboxRoute(focusStructure: String? = null): String =
         if (focusStructure != null) {
@@ -201,6 +205,24 @@ fun PilsaNavHost(
                 onOpenReport = { sessionId ->
                     navController.navigate(NavRoutes.reportRoute(sessionId))
                 },
+                onStartRewrite = { ids ->
+                    if (ids.isNotEmpty()) {
+                        navController.navigate(NavRoutes.rewriteRoute(ids))
+                    }
+                },
+            )
+        }
+        composable(
+            route = NavRoutes.REWRITE,
+            arguments = listOf(
+                navArgument("attemptIds") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) {
+            RewritePracticeScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable(NavRoutes.CUSTOM_TEXT_LIST) {

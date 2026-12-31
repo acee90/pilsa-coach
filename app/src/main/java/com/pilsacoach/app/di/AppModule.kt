@@ -30,7 +30,7 @@ object AppModule {
             PilsaDatabase::class.java,
             "pilsa_coach.db",
         )
-            .addMigrations(PilsaDatabase.MIGRATION_1_2)
+            .addMigrations(PilsaDatabase.MIGRATION_1_2, PilsaDatabase.MIGRATION_2_3)
             .build()
     }
 
