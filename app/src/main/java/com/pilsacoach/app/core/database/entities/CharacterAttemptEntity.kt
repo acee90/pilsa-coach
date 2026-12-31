@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
         Index(value = ["target_char", "is_baseline"]),
         Index(value = ["structure_type"]),
         Index(value = ["created_at"]),
+        Index(value = ["source_attempt_id"]),
     ],
 )
 data class CharacterAttemptEntity(
@@ -61,6 +62,8 @@ data class CharacterAttemptEntity(
     val tipCode: String? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
+    @ColumnInfo(name = "source_attempt_id")
+    val sourceAttemptId: Long? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -87,7 +90,8 @@ data class CharacterAttemptEntity(
             inkLengthRatio == other.inkLengthRatio &&
             weakMetric == other.weakMetric &&
             tipCode == other.tipCode &&
-            createdAt == other.createdAt
+            createdAt == other.createdAt &&
+            sourceAttemptId == other.sourceAttemptId
     }
 
     override fun hashCode(): Int {
@@ -114,6 +118,7 @@ data class CharacterAttemptEntity(
         result = 31 * result + (weakMetric?.hashCode() ?: 0)
         result = 31 * result + (tipCode?.hashCode() ?: 0)
         result = 31 * result + createdAt.hashCode()
+        result = 31 * result + (sourceAttemptId?.hashCode() ?: 0)
         return result
     }
 }

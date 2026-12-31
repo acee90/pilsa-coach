@@ -18,8 +18,9 @@ import com.pilsacoach.app.core.database.entities.HangulStatEntity
 import com.pilsacoach.app.core.database.entities.PracticeSessionEntity
 
 /**
- * 필사코치 로컬 Room 데이터베이스 (v2).
- * Phase 2에서 세션·시도·한글 통계·스트릭·커스텀 문장 테이블을 추가한다.
+ * 필사코치 로컬 Room 데이터베이스 (v3).
+ * Phase 2에서 세션·시도·한글 통계·스트릭·커스텀 문장 테이블을 추가했고,
+ * v3에서 고쳐 쓰기(재도전)와 원본 획 연결용 `source_attempt_id` 컬럼을 추가한다.
  */
 @Database(
     entities = [
@@ -30,7 +31,7 @@ import com.pilsacoach.app.core.database.entities.PracticeSessionEntity
         DailyStreakEntity::class,
         CustomTextEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class PilsaDatabase : RoomDatabase() {
@@ -150,6 +151,15 @@ abstract class PilsaDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_custom_texts_last_practiced_at` ON `custom_texts` (`last_practiced_at`)",
+                )
+            }
+        }
+
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `character_attempts` ADD COLUMN `source_attempt_id` INTEGER")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_character_attempts_source_attempt_id` ON `character_attempts` (`source_attempt_id`)",
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.pilsacoach.app.core.database
 
+import androidx.ink.strokes.Stroke
 import androidx.room.withTransaction
 import com.pilsacoach.app.core.curriculum.CharLayoutPlanner
 import com.pilsacoach.app.core.curriculum.CorpusRepository
@@ -22,7 +23,11 @@ import com.pilsacoach.app.core.database.entities.HangulStatEntity
 import com.pilsacoach.app.core.database.entities.PracticeSessionEntity
 import com.pilsacoach.app.core.hangul.HangulDecomposer
 import com.pilsacoach.app.core.hangul.HangulStructureType
+import com.pilsacoach.app.core.ink.CellRect
+import com.pilsacoach.app.core.ink.CellSlot
+import com.pilsacoach.app.core.ink.CellStage
 import com.pilsacoach.app.core.ink.StrokeCodec
+import com.pilsacoach.app.core.scoring.CharacterScoreResult
 import com.pilsacoach.app.core.scoring.EmaCalculator
 import com.pilsacoach.app.core.scoring.InvalidInputFlag
 import com.pilsacoach.app.core.scoring.ScoringMetric
@@ -133,6 +138,23 @@ data class DailyPracticeSummary(
         get() = hasActivity || sessionCount > 0 || attemptCount > 0
 }
 
+data class RewriteTargetRecord(
+    val original: DayAttemptWithFontRow,
+    val bestRewrite: DayAttemptWithFontRow?,
+    val rewriteCount: Int,
+) {
+    val bestScore: Float
+        get() = maxOf(original.scoreTotal, bestRewrite?.scoreTotal ?: original.scoreTotal)
+}
+
+data class RewriteSaveOutcome(
+    val sessionId: Long,
+    val savedAttemptId: Long,
+    val previousBestScore: Float,
+    val newScore: Float,
+    val isNewBest: Boolean,
+)
+
 @Singleton
 class SessionRepository @Inject constructor(
     private val database: PilsaDatabase,
@@ -207,6 +229,199 @@ class SessionRepository @Inject constructor(
         val (startMillis, endMillis) = dayMillisBounds(epochDay)
         return attemptDao.observeAttemptsInRange(startMillis, endMillis)
     }
+
+    fun observeDayOriginalRewrites(epochDay: Long): Flow<List<DayAttemptWithFontRow>> {
+        val (startMillis, endMillis) = dayMillisBounds(epochDay)
+        return attemptDao.observeRewritesForDayOriginals(startMillis, endMillis)
+    }
+
+    suspend fun getRewriteTargets(attemptIds: List<Long>): List<RewriteTargetRecord> = withContext(Dispatchers.IO) {
+        val distinctIds = attemptIds.distinct()
+        if (distinctIds.isEmpty()) return@withContext emptyList()
+        val originalsById = attemptDao.getAttemptsWithFontByIds(distinctIds).associateBy { it.id }
+        val rewritesBySource = attemptDao.getRewritesBySourceIds(distinctIds)
+            .filter { it.sourceAttemptId != null }
+            .groupBy { it.sourceAttemptId!! }
+        distinctIds.mapNotNull { id ->
+            val original = originalsById[id] ?: return@mapNotNull null
+            val rewrites = rewritesBySource[id].orEmpty()
+            val bestRewrite = rewrites.maxWithOrNull(
+                compareBy<DayAttemptWithFontRow> { it.scoreTotal }.thenBy { it.createdAt },
+            )
+            RewriteTargetRecord(
+                original = original,
+                bestRewrite = bestRewrite,
+                rewriteCount = rewrites.size,
+            )
+        }
+    }
+
+    suspend fun saveRewriteAttempt(
+        existingSessionId: Long?,
+        sourceAttemptId: Long,
+        fontId: String,
+        targetChar: String,
+        strokes: List<Stroke>,
+        cellRect: CellRect,
+        brushSizePx: Float,
+        result: CharacterScoreResult,
+        elapsedMillis: Long,
+    ): RewriteSaveOutcome = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val safeElapsed = elapsedMillis.coerceAtLeast(0L)
+        val brushRatio = (brushSizePx / cellRect.width.coerceAtLeast(1f)).coerceIn(0.001f, 1f)
+        val encodedBlob = StrokeCodec.encodeStrokes(strokes, cellRect)
+
+        val (sessionId, savedAttemptId, previousBestScore, isNewBest) = database.withTransaction {
+            val original = attemptDao.getAttemptsWithFontByIds(listOf(sourceAttemptId)).firstOrNull()
+            val existingRewrites = attemptDao.getRewritesBySourceIds(listOf(sourceAttemptId))
+            val prevBest = if (original != null) {
+                maxOf(original.scoreTotal, existingRewrites.maxOfOrNull { it.scoreTotal } ?: original.scoreTotal)
+            } else {
+                result.scoreTotal
+            }
+
+            val existingSession = existingSessionId?.let { sessionDao.getById(it) }
+            val sid: Long
+            val cardIdx: Int
+            val deltaElapsed: Long
+            if (existingSession == null) {
+                cardIdx = 0
+                deltaElapsed = safeElapsed
+                sid = sessionDao.insert(
+                    PracticeSessionEntity(
+                        sessionType = "REWRITE",
+                        status = "COMPLETED",
+                        targetMinutes = 0,
+                        currentCardIndex = 1,
+                        totalCards = 1,
+                        planJson = "[]",
+                        fontId = fontId,
+                        startedAt = now - safeElapsed,
+                        completedAt = now,
+                        elapsedMillis = safeElapsed,
+                        averageScore = result.scoreTotal,
+                    ),
+                )
+            } else {
+                sid = existingSession.id
+                cardIdx = existingSession.totalCards
+                val finalElapsed = safeElapsed.coerceAtLeast(existingSession.elapsedMillis)
+                deltaElapsed = (finalElapsed - existingSession.elapsedMillis).coerceAtLeast(0L)
+                sessionDao.update(
+                    existingSession.copy(
+                        currentCardIndex = existingSession.currentCardIndex + 1,
+                        totalCards = existingSession.totalCards + 1,
+                        completedAt = now,
+                        elapsedMillis = finalElapsed,
+                    ),
+                )
+            }
+
+            val syllable = result.syllable
+            val newAttemptId = attemptDao.insert(
+                CharacterAttemptEntity(
+                    sessionId = sid,
+                    cardIndex = cardIdx,
+                    slotIndex = 0,
+                    targetChar = targetChar,
+                    cellStage = "BLANK",
+                    isBaseline = false,
+                    choIndex = syllable?.choIndex ?: -1,
+                    jungIndex = syllable?.jungIndex ?: -1,
+                    jongIndex = syllable?.jongIndex ?: 0,
+                    structureType = syllable?.structureType?.name ?: "NON_HANGUL",
+                    strokesBlob = encodedBlob,
+                    brushSizeRatio = brushRatio,
+                    scoreTotal = result.scoreTotal,
+                    scoreAlignment = result.scoreAlignment,
+                    scoreSize = result.scoreSize,
+                    scoreSimilarity = result.scoreSimilarity,
+                    scoreZoneBalance = result.scoreZoneBalance,
+                    scoreTilt = result.scoreTilt,
+                    inkLengthRatio = result.inkLengthRatio,
+                    weakMetric = result.weakMetric?.name,
+                    tipCode = result.tipCode.name,
+                    createdAt = now,
+                    sourceAttemptId = sourceAttemptId,
+                ),
+            )
+
+            if (existingSession != null) {
+                val updatedAvg = attemptDao.getSessionAverageScore(sid) ?: result.scoreTotal
+                sessionDao.getById(sid)?.let { session ->
+                    sessionDao.update(session.copy(averageScore = updatedAvg))
+                }
+            }
+
+            if (syllable != null) {
+                for (key in syllable.statKeys()) {
+                    val existing = statDao.getByKey(key)
+                    val prevCount = existing?.attemptCount ?: 0
+                    val prevEma = existing?.emaScore ?: 0f
+                    statDao.upsert(
+                        HangulStatEntity(
+                            key = key,
+                            attemptCount = prevCount + 1,
+                            emaScore = EmaCalculator.updateEma(prevEma, prevCount, result.scoreTotal),
+                            lastUpdatedAt = now,
+                        ),
+                    )
+                }
+            }
+
+            val epochDay = LocalDate.now().toEpochDay()
+            val existingStreak = streakDao.getByDay(epochDay)
+            streakDao.upsert(
+                DailyStreakEntity(
+                    dateEpochDay = epochDay,
+                    completedMinutes = existingStreak?.completedMinutes ?: 0,
+                    actualElapsedMillis = (existingStreak?.actualElapsedMillis ?: 0L) + deltaElapsed,
+                    completedChars = (existingStreak?.completedChars ?: 0) + 1,
+                    goalMet = existingStreak?.goalMet ?: false,
+                ),
+            )
+
+            Quad(sid, newAttemptId, prevBest, original != null && result.scoreTotal > prevBest + 0.05f)
+        }
+
+        targetChar.firstOrNull()?.let { ch ->
+            val slot = CellSlot(
+                index = 0,
+                row = 0,
+                col = 0,
+                targetChar = ch,
+                cellStage = CellStage.BLANK,
+                rect = cellRect,
+                cardIndex = 0,
+                guideAlpha = 0f,
+            )
+            telemetryReporter.reportCardAttempts(
+                sessionId = sessionId,
+                sessionType = "REWRITE",
+                fontId = fontId,
+                cardIndex = 0,
+                records = listOf(
+                    GradedSlotRecord(
+                        slot = slot,
+                        strokes = strokes,
+                        brushSizePx = brushSizePx,
+                        result = result,
+                    ),
+                ),
+            )
+        }
+
+        RewriteSaveOutcome(
+            sessionId = sessionId,
+            savedAttemptId = savedAttemptId,
+            previousBestScore = previousBestScore,
+            newScore = result.scoreTotal,
+            isNewBest = isNewBest,
+        )
+    }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     fun dayMillisBounds(epochDay: Long): Pair<Long, Long> {
         val zone = ZoneId.systemDefault()
